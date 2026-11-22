@@ -17,6 +17,7 @@ import { EditAdditionalChargeDialog } from '@/components/EditAdditionalChargeDia
 import { DisplaySettings } from '@/components/DisplaySettings';
 import { PaymentTypesManagement } from '@/components/PaymentTypesManagement';
 import { BluetoothPrinterSettings } from '@/components/BluetoothPrinterSettings';
+import { ReceiptCalibrationControls } from '@/components/ReceiptCalibrationControls';
 import { BillFontPicker } from '@/components/BillFontPicker';
 import { ShopSettingsForm } from '@/components/ShopSettingsForm';
 import { ThemeSettings } from '@/components/ThemeSettings';
@@ -97,6 +98,7 @@ const Settings = () => {
     { id: 'payment-types', title: 'Manage Payment Types', tab: 'billing', keywords: 'payment types methods cash card upi g pay custom split' },
     { id: 'device-prefix', title: 'Device Prefix & Bill Numbering', tab: 'billing', keywords: 'device prefix bill number sequence counter hide' },
     { id: 'bluetooth-printer', title: 'Bluetooth Thermal Printer', tab: 'hardware', keywords: 'bluetooth printer print thermal esc pos paper width receipt kot' },
+    { id: 'paper-alignment', title: 'Paper & alignment', tab: 'hardware', keywords: 'paper alignment margin feed spacing cutter 58mm 80mm receipt thermal' },
     { id: 'bill-printing-size', title: 'Bill Font Size & Layout', tab: 'hardware', keywords: 'bill print font size layout text scale large small display' },
     { id: 'display-theme', title: 'Display Theme (Dark Mode)', tab: 'preferences', keywords: 'display theme dark light mode colors appearance layout grid list' },
     { id: 'whatsapp-settings', title: 'WhatsApp Integration', tab: 'integrations', keywords: 'whatsapp share text image integration chat msg message' },
@@ -587,6 +589,9 @@ const Settings = () => {
           <ErrorBoundary fallback={<div className="p-4 text-sm text-muted-foreground border rounded-lg">Printer Settings failed to load. Try refreshing.</div>}>
             <SearchableSection title="Bluetooth Printer" keywords="printer bluetooth print thermal esc pos paper" searchQuery={searchQuery}><BluetoothPrinterSettings /></SearchableSection>
           </ErrorBoundary>
+          <SearchableSection title="Paper & alignment" keywords="paper alignment margin feed spacing cutter 58mm 80mm receipt thermal" searchQuery={searchQuery}>
+            <ReceiptCalibrationControls />
+          </SearchableSection>
               {/* Print Settings */}
           <Card className="premium-card">
             <CardHeader className="p-4 sm:p-6">

@@ -28,6 +28,9 @@ interface ReconRow {
   total_bills: number;
   payment_breakdown: Record<string, number> | null;
   notes: string | null;
+  safe_drop?: number | null;
+  handover_float?: number | null;
+  handover_staff?: string | null;
 }
 
 const money = (n: number | null | undefined) => `₹${Number(n || 0).toFixed(2)}`;
@@ -128,6 +131,13 @@ export const ShiftReconciliationHistory: React.FC<Props> = ({ open, onOpenChange
                   )}
 
                   {r.notes && <p className="text-xs italic text-muted-foreground">{r.notes}</p>}
+                  {(r.safe_drop != null || r.handover_float != null || r.handover_staff) && (
+                    <div className="border-t border-border pt-2 space-y-1 text-xs">
+                      <div className="flex justify-between gap-3"><span>Safe drop / bank</span><span className="font-semibold">{money(r.safe_drop)}</span></div>
+                      <div className="flex justify-between gap-3"><span>Next shift float</span><span className="font-semibold">{money(r.handover_float)}</span></div>
+                      {r.handover_staff && <div className="flex justify-between gap-3"><span className="shrink-0">Handed over to</span><span className="font-semibold break-words text-right min-w-0">{r.handover_staff}</span></div>}
+                    </div>
+                  )}
                 </div>
               );
             })}

@@ -51,6 +51,10 @@ export async function fetchArchivedBills(opts: {
 }
 
 /** Merge live + archived, live wins on duplicate ids, newest first. */
+export function canMutateHistoricalBill(bill?: { is_archived?: boolean }): boolean {
+  return Boolean(bill) && bill?.is_archived !== true;
+}
+
 export function mergeBills(live: any[], archived: any[]): any[] {
   const seen = new Set(live.map((b) => b.id));
   const merged = [...live, ...archived.filter((b) => !seen.has(b.id))];

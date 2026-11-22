@@ -59,5 +59,11 @@
 - [x] Full app review (delivered in chat)
 - [x] Bolder kitchen ticket: tall KOT number and table, bold uppercase cooking notes
 - [x] Multi-round View order sheet on waiter page
-- [ ] Bold customer receipt redesign, Table QR UPI self-pay, Reports on combined old+new bills (next, one at a time)
+- [x] Bold receipt bytes, staff-confirmed Table UPI QR, combined Reports history and Dashboard Analytics readers (physical print and archived-total checks remain unverified)
 - [ ] Real thermal print and phone reset walk-through (blocked: needs your printer, phone and email)
+- [x] Combined continuation: standalone Paper & alignment with shared device-local spacing controls (8 command tests; isolated desktop/mobile controls verified)
+- [x] Combined continuation: protect archived records from live-only delete/restore actions; existing history reader retained
+- [ ] Combined continuation: signed-in historical totals and one-bill archive move (blocked: external unmanaged sign-in; archive activation gates remain off)
+- [ ] Combined continuation: item size/spice modifiers and seat-wise settlement
+- [x] Combined continuation: expose saved safe drop, next-shift float and incoming cashier in reconciliation history; existing close flow retained
+- [ ] Combined continuation: automatic Razorpay UPI confirmation (blocked: connection declined; no payment integration will be added without it)

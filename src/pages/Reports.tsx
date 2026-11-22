@@ -1,5 +1,5 @@
 import RecipeCostReport from '@/components/RecipeCostReport';
-import { fetchArchivedBills, mergeBills } from '@/utils/archivedBills';
+import { canMutateHistoricalBill, fetchArchivedBills, mergeBills } from '@/utils/archivedBills';
 import MenuEngineeringMatrix from '@/components/MenuEngineeringMatrix';
 import { getStoredFooterMessage, getStoredBillFont, getStoredBillFontScale } from '@/utils/billFontUtils';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -70,6 +70,7 @@ interface Bill {
   date: string;
   created_at: string;
   is_deleted: boolean;
+  is_archived?: boolean;
   payment_details?: Record<string, number>;
   additional_charges?: Array<{ name: string; amount: number }>;
   bill_items: BillItem[];
@@ -1260,6 +1261,7 @@ const Reports: React.FC = () => {
 
   // Trigger delete confirmation dialog
   const handleDeleteClick = (billId: string) => {
+    if (!canMutateHistoricalBill(bills.find(bill => bill.id === billId))) return;
     setBillToDelete(billId);
     setDeleteConfirmOpen(true);
   };
@@ -1267,6 +1269,7 @@ const Reports: React.FC = () => {
   // Actually delete the bill (called after confirmation)
   const confirmDeleteBill = async () => {
     if (!billToDelete) return;
+    if (!canMutateHistoricalBill(bills.find(bill => bill.id === billToDelete))) return;
 
     try {
       // Get bill items to restore stock (include unlimited_stock flag)
@@ -1370,6 +1373,7 @@ const Reports: React.FC = () => {
 
   // Trigger restore confirmation dialog
   const handleRestoreClick = (billId: string) => {
+    if (!canMutateHistoricalBill(bills.find(bill => bill.id === billId))) return;
     setBillToRestore(billId);
     setRestoreConfirmOpen(true);
   };
@@ -1377,6 +1381,7 @@ const Reports: React.FC = () => {
   // Actually restore the bill (called after confirmation)
   const confirmRestoreBill = async () => {
     if (!billToRestore) return;
+    if (!canMutateHistoricalBill(bills.find(bill => bill.id === billToRestore))) return;
 
     try {
       // Get bill items to reduce stock
@@ -2312,6 +2317,7 @@ const Reports: React.FC = () => {
                                 Deleted
                               </Badge>
                             )}
+                            {bill.is_archived && <Badge variant="secondary" className="text-xs">Archived · read only</Badge>}
                           </div>
                           <div className="flex flex-col gap-1 text-xs text-muted-foreground">
                             <span>{format(new Date(bill.date), 'MMM dd, yyyy')}</span>
@@ -2347,7 +2353,7 @@ const Reports: React.FC = () => {
                                 <Printer className="w-3 h-3" />
                               </Button>
                             )}
-                            {billFilter === 'processed' ? (
+                            {canMutateHistoricalBill(bill) && (billFilter === 'processed' ? (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -2367,7 +2373,7 @@ const Reports: React.FC = () => {
                               >
                                 <Edit className="w-3 h-3" />
                               </Button>
-                            )}
+                            ))}
                           </div>
                         </div>
                       </div>

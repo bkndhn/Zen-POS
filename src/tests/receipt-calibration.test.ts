@@ -26,6 +26,22 @@ describe('receipt paper calibration', () => {
     expect(Array.from(partial.slice(-3))).toEqual([0x1d, 0x56, 1]);
   });
 
+  it('preserves standard spacing for existing devices without a saved spacing setting', () => {
+    expect(normalizeCalibration({}).lineSpacingDots).toBe(30);
+    expect(Array.from(calibrationCommands(normalizeCalibration()).setup.slice(-3))).toEqual([0x1b, 0x33, 30]);
+  });
+
+  it('uses the selected line spacing for receipt commands and alignment tickets', () => {
+    const value = normalizeCalibration({ lineSpacingDots: 36 });
+    expect(Array.from(calibrationCommands(value).setup.slice(-3))).toEqual([0x1b, 0x33, 36]);
+    expect(Array.from(buildAlignmentTicket(value)).slice(10, 13)).toEqual([0x1b, 0x33, 36]);
+  });
+
+  it('bounds printer line spacing to supported values', () => {
+    expect(normalizeCalibration({ lineSpacingDots: 0 }).lineSpacingDots).toBe(24);
+    expect(normalizeCalibration({ lineSpacingDots: 100 }).lineSpacingDots).toBe(48);
+  });
+
   it('feeds paper past the footer before cutting the test ticket', () => {
     const ticket = Array.from(buildAlignmentTicket(normalizeCalibration({ feedLines: 5, cutMode: 'full' })));
     expect(ticket.slice(-6)).toEqual([0x1b, 0x64, 5, 0x1d, 0x56, 0]);
