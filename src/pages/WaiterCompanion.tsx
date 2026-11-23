@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { SPICE_LEVELS, getSpiceLevel, toggleSpiceLevel } from '@/utils/spiceLevel';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { PrinterHealthBanner } from '@/components/PrinterHealthBanner';
@@ -2199,6 +2200,16 @@ const WaiterCompanion: React.FC = () => {
                                                 onChange={(e) => handleUpdateInstructions(item.id, item.seatId, e.target.value)}
                                                 className="h-7 text-xs rounded-md py-1 px-2 border-gray-200 dark:border-gray-700"
                                             />
+                                        </div>
+                                        <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Spice level">
+                                            {SPICE_LEVELS.map(level => (
+                                                <Button key={level} type="button" size="sm"
+                                                    variant={getSpiceLevel(item.instructions) === level ? 'default' : 'outline'}
+                                                    className="h-6 px-2 text-[10px] rounded-full"
+                                                    onClick={() => handleUpdateInstructions(item.id, item.seatId, toggleSpiceLevel(item.instructions, level))}>
+                                                    🌶 {level}
+                                                </Button>
+                                            ))}
                                         </div>
                                     </Card>
                                 ))}
