@@ -67,3 +67,10 @@
 - [ ] Combined continuation: item size/spice modifiers and seat-wise settlement
 - [x] Combined continuation: expose saved safe drop, next-shift float and incoming cashier in reconciliation history; existing close flow retained
 - [ ] Combined continuation: automatic Razorpay UPI confirmation (blocked: connection declined; no payment integration will be added without it)
+
+## Current combined request
+- [ ] Lightweight illustrated customer order stages; generated image reference and reduced-motion support
+- [ ] Counter Half/Full variants with validated price and stock
+- [ ] Seat-wise checkout entry on waiter and counter, independent receipts
+- [ ] Blind thermal handover slip containing opening float and denomination counts, never expected cash
+- [ ] Physical waiter receipt calibration (blocked: actual printer inaccessible)
