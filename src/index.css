@@ -1148,6 +1148,19 @@ All colors MUST be HSL.
   [class^="zs-"], [class*=" zs-"] { animation: none !important; }
 }
 
+/* Small 3D-style WebP order stages: transform-only motion, paused offscreen/hidden. */
+@keyframes customer-order-stage-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(-1deg); }
+}
+.customer-order-stage.is-visible .customer-order-stage-image {
+  animation: customer-order-stage-float 2.8s ease-in-out infinite;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .customer-order-stage.is-visible .customer-order-stage-image { animation: none; will-change: auto; }
+}
+
 /* Item detail bottom-sheet slide-up */
 @keyframes slide-up-sheet {
     from { transform: translateY(100%); opacity: 0; }

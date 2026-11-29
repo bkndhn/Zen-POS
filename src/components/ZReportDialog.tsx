@@ -17,7 +17,8 @@ import { ShiftReconciliationHistory } from '@/components/ShiftReconciliationHist
 import { generateZReportPdf } from '@/utils/zReportPdf';
 import { printZReportThermal } from '@/utils/zReportPrinter';
 import { BlindShiftClose } from '@/components/BlindShiftClose';
-import { expectedDrawerCash } from '@/utils/shiftReconciliation';
+import { expectedDrawerCash, type DenominationCounts } from '@/utils/shiftReconciliation';
+import { printBlindHandover, printBlindHandoverBrowser } from '@/utils/blindHandoverPrinter';
 
 
 interface ZReportDialogProps {
@@ -376,6 +377,27 @@ export const ZReportDialog: React.FC<ZReportDialogProps> = ({ open, onOpenChange
     }
   };
 
+  const handleBlindHandoverPrint = async (counts: DenominationCounts, safeDrop: number, handoverStaff: string) => {
+    if (!reportData?.shift) return;
+    const data = {
+      shopName: reportData.branchName,
+      shiftName: (reportData.shift as any)?.shift_name || 'General Shift',
+      date: reportData.date,
+      openingFloat: Number(reportData.shift.opening_cash) || 0,
+      counts,
+      safeDrop,
+      handoverStaff,
+    };
+    try {
+      const thermalOk = await printBlindHandover(data);
+      const printed = thermalOk || printBlindHandoverBrowser(data);
+      if (!printed) throw new Error('Connect a thermal printer or allow browser pop-ups.');
+      toast({ title: 'Blind handover sent', description: 'Opening float and counted cash printed without expected cash or sales.' });
+    } catch (error: any) {
+      toast({ title: 'Handover not printed', description: error.message, variant: 'destructive' });
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[400px]">
@@ -459,6 +481,7 @@ export const ZReportDialog: React.FC<ZReportDialogProps> = ({ open, onOpenChange
             expectedCash={expectedForShift}
             busy={isClosingShift}
             shiftName={(reportData?.shift as any)?.shift_name}
+            onPrintBlind={handleBlindHandoverPrint}
             onConfirm={async (cash, reason, cts, sd, hf, hs) => { await handlePrint(cash, reason, cts, sd, hf, hs); setBlindCloseOpen(false); }}
           />
         )}

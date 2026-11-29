@@ -11,7 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { enableWebPush } from '@/utils/firebaseWeb';
 import { useTranslation } from 'react-i18next';
 import QRCode from 'qrcode';
-import { OrderStageScene } from '@/components/OrderStageScene';
+import { CustomerOrderStage } from '@/components/CustomerOrderStage';
 
 interface LiveOrderTrackerProps {
   orderId: string;
@@ -238,7 +238,7 @@ export const LiveOrderTracker: React.FC<LiveOrderTrackerProps> = ({ orderId, onC
           </Card>
         )}
 
-        <OrderStageScene status={order.status} />
+        <CustomerOrderStage status={order.status} takeaway={order.order_type === 'takeaway' || order.order_type === 'delivery'} />
 
         {/* Animated Timeline */}
         <Card>

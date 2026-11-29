@@ -27,6 +27,7 @@ import { printKOTs, KOTPrintStationResult } from '@/utils/kotGenerator';
 import { checkOfflineLicenseStatus } from '@/utils/offlineLicenseManager';
 import { toast as sonnerToast } from 'sonner';
 import { useSearchParams } from 'react-router-dom';
+import { matchSeatCheckout } from '@/utils/seatCheckout';
 
 // BroadcastChannel for instant cross-tab sync
 const billsChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('bills-updates') : null;
@@ -1190,16 +1191,18 @@ const TableOrderBilling: React.FC = () => {
     // Waiter "Bill this table" deep link: /table-billing?table=T1 opens that table once.
     const [searchParams, setSearchParams] = useSearchParams();
     const deepLinkTable = searchParams.get('table');
+    const deepLinkSeat = searchParams.get('seat');
     useEffect(() => {
         if (!deepLinkTable || loading || tables.length === 0) return;
-        const match = tables.find(t => String(t.table_number) === deepLinkTable);
+        const match = matchSeatCheckout(tables, deepLinkTable, deepLinkSeat === null ? undefined : deepLinkSeat);
         const next = new URLSearchParams(searchParams);
         next.delete('table');
+        next.delete('seat');
         setSearchParams(next, { replace: true });
         if (match) handleTableSelect(match);
-        else toast({ title: `No open order for table ${deepLinkTable}` });
+        else toast({ title: `No open order for table ${deepLinkTable}${deepLinkSeat ? `, seat ${deepLinkSeat}` : ''}` });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [deepLinkTable, loading, tables]);
+    }, [deepLinkTable, deepLinkSeat, loading, tables]);
 
     // Build cart items for the currently selected table based on mode
     // NOTE: This must be BEFORE any early returns to satisfy React's rules of hooks
@@ -1446,7 +1449,7 @@ const TableOrderBilling: React.FC = () => {
                 <Dialog open={optionsDialogOpen} onOpenChange={setOptionsDialogOpen}>
                     <DialogContent className="sm:max-w-[400px] bg-background text-foreground">
                         <DialogHeader>
-                            <DialogTitle className="text-xl font-bold">Checkout: Table T{selectedTable?.table_number}</DialogTitle>
+                            <DialogTitle className="text-xl font-bold">Checkout: Table T{selectedTable?.table_number}{selectedTable?.seat_id ? ` · Seat ${selectedTable.seat_id}` : ''}</DialogTitle>
                         </DialogHeader>
                         <div className="space-y-4 py-4">
                             <div className="bg-muted/50 p-4 rounded-xl text-center">
@@ -1501,7 +1504,7 @@ const TableOrderBilling: React.FC = () => {
                 }}>
                     <DialogContent className="sm:max-w-[500px] max-h-[85vh] overflow-y-auto bg-background text-foreground">
                         <DialogHeader>
-                            <DialogTitle className="text-xl font-bold">Split Bill: Table T{selectedTable?.table_number}</DialogTitle>
+                            <DialogTitle className="text-xl font-bold">Split Bill: Table T{selectedTable?.table_number}{selectedTable?.seat_id ? ` · Seat ${selectedTable.seat_id}` : ''}</DialogTitle>
                         </DialogHeader>
                         
                         <div className="flex border-b mb-4">

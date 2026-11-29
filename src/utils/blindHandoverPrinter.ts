@@ -1,6 +1,5 @@
 import { DENOMINATIONS, denominationTotal, type DenominationCounts } from './shiftReconciliation';
 import { calibrationCommands, getReceiptCalibration, normalizeCalibration, type ReceiptCalibration } from './receiptCalibration';
-import { printerManager } from './printerManager';
 
 /** No expected amount, sales or variance is accepted by this printer. */
 export interface BlindHandoverData {
@@ -41,7 +40,13 @@ export function buildBlindHandoverBytes(data: BlindHandoverData, calibration: Re
   return new Uint8Array([0x1b, 0x40, ...setup, 0x1b, 0x45, 1, ...text, 0x1b, 0x45, 0, ...finish]);
 }
 export async function printBlindHandover(data: BlindHandoverData): Promise<boolean> {
-  return printerManager.printRawBytes(buildBlindHandoverBytes(data));
+  try {
+    const { printerManager } = await import('./printerManager');
+    return await printerManager.printRawBytes(buildBlindHandoverBytes(data));
+  } catch (error) {
+    console.warn('[Handover] thermal print failed, falling back to browser print:', error);
+    return false;
+  }
 }
 export function printBlindHandoverBrowser(data: BlindHandoverData): boolean {
   const win = window.open('', '_blank');

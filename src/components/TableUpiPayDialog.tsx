@@ -8,6 +8,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tableNumber: string;
+  seatId?: string | null;
   amount: number;
   upiId: string | null;
   payeeName?: string | null;
@@ -16,7 +17,7 @@ interface Props {
 }
 
 /** Customer-facing UPI QR for a table. Settlement always goes through the normal table billing flow. */
-export function TableUpiPayDialog({ open, onOpenChange, tableNumber, amount, upiId, payeeName, gstApplies, onSettle }: Props) {
+export function TableUpiPayDialog({ open, onOpenChange, tableNumber, seatId, amount, upiId, payeeName, gstApplies, onSettle }: Props) {
   const [qr, setQr] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const link = upiId ? buildTableUpiLink({ upiId, payeeName: payeeName || undefined, amount, tableNumber }) : null;
@@ -31,8 +32,8 @@ export function TableUpiPayDialog({ open, onOpenChange, tableNumber, amount, upi
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Table {tableNumber} · Pay by UPI</DialogTitle>
-          <DialogDescription>Show this to the customer. Scan with GPay, PhonePe, Paytm or BHIM.</DialogDescription>
+          <DialogTitle>Table {tableNumber}{seatId ? ` · Seat ${seatId}` : ''} · Pay by UPI</DialogTitle>
+          <DialogDescription>Show this to the customer. This QR settles only {seatId ? `seat ${seatId}` : 'this table'} after staff confirmation.</DialogDescription>
         </DialogHeader>
         {!upiId ? (
           <p className="py-6 text-center text-sm text-muted-foreground">Add your shop UPI ID in Settings → Shop Details to use table QR payment.</p>
@@ -41,7 +42,7 @@ export function TableUpiPayDialog({ open, onOpenChange, tableNumber, amount, upi
         ) : (
           <div className="space-y-4">
             <div className="mx-auto w-fit rounded-xl bg-background p-2 ring-1 ring-border">
-              {qr ? <img src={qr} alt={`UPI QR for table ${tableNumber}`} className="h-64 w-64" /> : <div className="h-64 w-64 animate-pulse rounded bg-muted" />}
+              {qr ? <img src={qr} alt={`UPI QR for table ${tableNumber}${seatId ? ` seat ${seatId}` : ''}`} className="h-64 w-64" /> : <div className="h-64 w-64 animate-pulse rounded bg-muted" />}
             </div>
             <div className="text-center">
               <p className="text-3xl font-black">₹{amount.toFixed(2)}</p>

@@ -30,6 +30,7 @@ import { ZenPosPromoModal } from '@/components/ZenPosPromoModal';
 import { OperatingHours } from '@/types/operatingHours';
 import { RemoteCheckout } from '@/components/RemoteCheckout';
 import { LiveOrderTracker } from '@/components/LiveOrderTracker';
+import { CustomerOrderStage } from '@/components/CustomerOrderStage';
 import { enableWebPush } from '@/utils/firebaseWeb';
 import { UpiPrePaymentDialog } from '@/components/UpiPrePaymentDialog';
 import { readMenuCache, writeMenuCache } from '@/utils/menuCache';
@@ -3272,6 +3273,7 @@ const PublicMenu = () => {
                                                 <span>{getStatusLabel(order.status)}</span>
                                             </div>
                                         </div>
+                                        <CustomerOrderStage status={order.status} />
                                         {order.items.map((item: any, idx: number) => (
                                             <div key={idx} className="flex justify-between text-sm text-gray-600 py-0.5">
                                                 <div>

@@ -14,9 +14,10 @@ interface Props {
   busy?: boolean;
   shiftName?: string;
   onConfirm: (actualCash: number, reason: string, counts: DenominationCounts, safeDrop: number, handoverFloat: number, handoverStaff: string) => void | Promise<void>;
+  onPrintBlind?: (counts: DenominationCounts, safeDrop: number, handoverStaff: string) => void | Promise<void>;
 }
 
-export const BlindShiftClose: React.FC<Props> = ({ open, onOpenChange, expectedCash, busy, shiftName, onConfirm }) => {
+export const BlindShiftClose: React.FC<Props> = ({ open, onOpenChange, expectedCash, busy, shiftName, onConfirm, onPrintBlind }) => {
   const [phase, setPhase] = useState<'count' | 'reveal'>('count');
   const [counts, setCounts] = useState<DenominationCounts>({});
   const [reason, setReason] = useState('');
@@ -92,6 +93,15 @@ export const BlindShiftClose: React.FC<Props> = ({ open, onOpenChange, expectedC
                 <Input placeholder="Incoming cashier name" value={handoverStaff} onChange={e => setHandoverStaff(e.target.value)} className="h-8 text-sm" />
               </div>
             </div>
+            {onPrintBlind && (
+              <Button
+                type="button" variant="outline" className="w-full" disabled={busy}
+                onClick={() => onPrintBlind(counts, safeDrop, handoverStaff.trim())}
+              >
+                Print blind handover slip
+              </Button>
+            )}
+            <p className="text-[10px] text-muted-foreground text-center">The handover slip never includes expected cash, sales or variance.</p>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setPhase('count')} disabled={busy}>Recount</Button>
               <Button

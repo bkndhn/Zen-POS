@@ -57,6 +57,7 @@ import { useFillToBottom } from '@/hooks/useFillToBottom';
 import { syncAllMissingCalciQuickKeys } from '@/utils/calciQuickKeyUtils';
 import { ParkedCartsSheet } from '@/components/ParkedCartsSheet';
 import { addParked, removeParked, loadParked, saveParked, MAX_PARKED, type ParkedCart } from '@/utils/parkedCarts';
+import { canUsePortions, changePortion, getPortionSize, portionFactor, portionLineTotal, portionQuantity, portionUnitPrice, type PortionSize } from '@/utils/portionSize';
 import { BillingMobileMenuSheet } from '@/components/BillingMobileMenuSheet';
 import { LoyaltyBadge } from '@/components/LoyaltyBadge';
 import { AddExpenseDialog } from '@/components/AddExpenseDialog';
@@ -104,6 +105,8 @@ interface CartItem extends Item {
   quantity: number;
   store_price?: number;
   item_name_override?: string;
+  portion_size?: PortionSize;
+  portion_original_name?: string;
 }
 interface PaymentType {
   id: string;
@@ -2204,7 +2207,7 @@ const Billing = () => {
     }
 
     const existing = cart.find(cartItem => cartItem.id === item.id);
-    let step = item.quantity_step || 1;
+    let step = existing?.quantity_step || item.quantity_step || 1;
     let baseValue = item.base_value || 1;
 
     // SCALE INJECTION LOGIC
@@ -2440,6 +2443,16 @@ const Billing = () => {
       }).filter(item => item.quantity > 0);
     });
   };
+  const handlePortionChange = (id: string, size: PortionSize) => {
+    const existing = cart.find(item => item.id === id);
+    if (!existing || !canUsePortions(existing) || getPortionSize(existing) === size) return;
+    try {
+      const updated = changePortion(existing, size);
+      setCart(prev => prev.map(item => item.id === id ? updated : item));
+    } catch (error) {
+      toast({ title: 'Size not changed', description: error instanceof Error ? error.message : 'Not enough stock for this size', variant: 'destructive' });
+    }
+  };
   const startEditingQuantity = (id: string, currentQuantity: number) => {
     setEditingQuantity(id);
     setTempQuantity(currentQuantity.toString());
@@ -2448,10 +2461,11 @@ const Billing = () => {
     const newQuantity = parseFloat(tempQuantity);
     if (newQuantity && newQuantity > 0) {
       const cartItem = cart.find(c => c.id === id);
+      const storedQuantity = cartItem && canUsePortions(cartItem) ? newQuantity * portionFactor(getPortionSize(cartItem)) : newQuantity;
       if (cartItem && cartItem.stock_quantity !== null && cartItem.stock_quantity !== undefined) {
         const invUnit = (cartItem as any).inventory_unit;
         const sellUnit = (cartItem as any).selling_unit || cartItem.unit;
-        const targetInInvUnit = convertToInventoryUnit(newQuantity, sellUnit, invUnit);
+        const targetInInvUnit = convertToInventoryUnit(storedQuantity, sellUnit, invUnit);
         if (targetInInvUnit > Number(cartItem.stock_quantity)) {
           toast({
             title: '🚫 Stock Limit Exceeded',
@@ -2463,7 +2477,7 @@ const Billing = () => {
       }
       setCart(prev => prev.map(item => item.id === id ? {
         ...item,
-        quantity: newQuantity
+        quantity: storedQuantity
       } : item).filter(item => item.quantity > 0));
     } else {
       // If quantity is 0 or invalid, remove item from cart
@@ -4358,7 +4372,8 @@ const Billing = () => {
         {viewMode === 'grid' ? (
           <div className={`grid gap-2 p-2 ${displaySettings.items_per_row === 1 ? 'grid-cols-1' : displaySettings.items_per_row === 2 ? 'grid-cols-2' : displaySettings.items_per_row === 3 ? 'grid-cols-3' : displaySettings.items_per_row === 4 ? 'grid-cols-4' : displaySettings.items_per_row === 5 ? 'grid-cols-5' : 'grid-cols-6'}`}>
             {filteredItems.map(item => {
-              const cartQuantity = cart.find(entry => entry.id === item.id)?.quantity || 0;
+              const cartItem = cart.find(entry => entry.id === item.id);
+              const cartQuantity = cartItem ? (canUsePortions(cartItem) ? portionQuantity(cartItem) : cartItem.quantity) : 0;
               return (
                 <BillingGridItemCard
                   key={item.id}
@@ -4380,7 +4395,8 @@ const Billing = () => {
           // List View
           <div className="space-y-2">
             {filteredItems.map(item => {
-              const cartQuantity = cart.find(entry => entry.id === item.id)?.quantity || 0;
+              const cartItem = cart.find(entry => entry.id === item.id);
+              const cartQuantity = cartItem ? (canUsePortions(cartItem) ? portionQuantity(cartItem) : cartItem.quantity) : 0;
               return (
                 <BillingListItemCard
                   key={item.id}
@@ -4521,13 +4537,30 @@ const Billing = () => {
               </Button>
             </div>
 
+            {canUsePortions(item) && (
+              <div className="mb-3 flex items-center gap-2" aria-label={`Portion size for ${item.portion_original_name || item.name}`}>
+                <span className="text-xs font-semibold text-muted-foreground">Size</span>
+                {(['Half', 'Full'] as PortionSize[]).map(size => (
+                  <Button
+                    key={size} type="button" size="sm"
+                    variant={getPortionSize(item) === size ? 'default' : 'outline'}
+                    aria-pressed={getPortionSize(item) === size}
+                    onClick={() => handlePortionChange(item.id, size)}
+                    className="h-7 flex-1 rounded-full px-2 text-[11px] font-bold"
+                  >
+                    {size} · ₹{portionUnitPrice(item.price, size).toFixed(2)}
+                  </Button>
+                ))}
+              </div>
+            )}
+
             <div className="flex justify-between items-center">
               <span className="font-bold text-sm flex items-baseline gap-1.5">
                 {(item as any).is_happy_hour && (item as any).original_price != null && (
                   <span className="text-xs font-medium text-muted-foreground line-through" data-testid="hh-original-price">₹{(item as any).original_price}</span>
                 )}
                 <span className="text-foreground dark:text-white font-bold">
-                ₹{item.price}</span>/{item.base_value && item.base_value > 1 ? `${item.base_value}${getShortUnit(item.unit)}` : getShortUnit(item.unit)}
+                  ₹{portionUnitPrice(item.price, getPortionSize(item)).toFixed(2)}</span>/{canUsePortions(item) ? getPortionSize(item) : item.base_value && item.base_value > 1 ? `${item.base_value}${getShortUnit(item.unit)}` : getShortUnit(item.unit)}
               </span>
 
               <div className="flex items-center space-x-2 bg-gray-100 dark:bg-gray-600 rounded-full p-1">
@@ -4548,8 +4581,8 @@ const Billing = () => {
                   <Button variant="ghost" size="sm" onClick={() => saveQuantity(item.id)} className="h-6 w-6 p-0 rounded-full bg-[hsl(var(--btn-increment))] text-white">
                     <Check className="w-3 h-3" />
                   </Button>
-                </div> : <span className="font-bold min-w-[40px] text-center cursor-pointer hover:bg-white dark:hover:bg-gray-500 rounded-full px-3 py-1 transition-colors" onClick={() => startEditingQuantity(item.id, item.quantity)}>
-                  {item.quantity}
+                </div> : <span className="font-bold min-w-[40px] text-center cursor-pointer hover:bg-white dark:hover:bg-gray-500 rounded-full px-3 py-1 transition-colors" onClick={() => startEditingQuantity(item.id, canUsePortions(item) ? portionQuantity(item) : item.quantity)}>
+                  {canUsePortions(item) ? portionQuantity(item) : item.quantity}
                 </span>}
 
                 <Button variant="ghost" size="sm" onClick={() => updateQuantity(item.id, 1)} className="h-8 w-8 p-0 rounded-full bg-[hsl(var(--btn-increment))] text-white hover:opacity-80 shadow-sm">
@@ -4560,7 +4593,7 @@ const Billing = () => {
 
             <div className="flex justify-end mt-3 pt-2 border-t border-border dark:border-border">
               <span className="text-sm font-bold text-foreground">
-                Total: ₹{((item.quantity / (item.base_value || 1)) * item.price).toFixed(0)}
+                Total: ₹{portionLineTotal(item).toFixed(2)}
               </span>
             </div>
           </div>)}

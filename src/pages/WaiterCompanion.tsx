@@ -64,6 +64,7 @@ import { checkOfflineLicenseStatus } from '@/utils/offlineLicenseManager';
 import { usePrinter } from '@/hooks/usePrinter';
 import { RemoteOrderStatusBoard } from '@/components/reports/RemoteOrderStatusBoard';
 import { TableUpiPayDialog } from '@/components/TableUpiPayDialog';
+import { seatCheckoutUrl } from '@/utils/seatCheckout';
 
 interface Table {
     id: string;
@@ -184,7 +185,7 @@ const WaiterCompanion: React.FC = () => {
     const [tableOrders, setTableOrders] = useState<WaiterTableOrder[]>([]);
     const [ordersLoading, setOrdersLoading] = useState(false);
     const [viewOrdersTable, setViewOrdersTable] = useState<string | null>(null);
-    const [upiPayTable, setUpiPayTable] = useState<{ table: string; amount: number } | null>(null);
+    const [upiPayTable, setUpiPayTable] = useState<{ table: string; amount: number; seat?: string | null } | null>(null);
     const [shopUpi, setShopUpi] = useState<{ id: string | null; name: string | null }>({ id: null, name: null });
     const [isDark, setIsDark] = useState(() =>
         typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
@@ -1542,6 +1543,13 @@ const WaiterCompanion: React.FC = () => {
                                 .slice()
                                 .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
                             const grand = rounds.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+                            const seatTotals = Object.values(rounds.reduce((groups, order) => {
+                                const seat = order.seat_id || order.seat_label || null;
+                                const key = seat || 'table';
+                                if (!groups[key]) groups[key] = { seat, amount: 0 };
+                                groups[key].amount += Number(order.total_amount || 0);
+                                return groups;
+                            }, {} as Record<string, { seat: string | null; amount: number }>));
                             const viewTable = tables.find(t => t.table_number === viewOrdersTable);
                             if (rounds.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">No open orders for this table.</p>;
                             return (
@@ -1582,9 +1590,28 @@ const WaiterCompanion: React.FC = () => {
                                     {viewTable && (
                                         <Button className="w-full" onClick={() => { setViewOrdersTable(null); handleSelectTable(viewTable); }}>+ Add more items</Button>
                                     )}
-                                    {grand > 0 && (
+                                    {seatTotals.some(group => group.seat) ? (
+                                        <div className="space-y-2 rounded-xl border border-border p-3">
+                                            <p className="text-xs font-bold text-muted-foreground uppercase">Seat-wise checkout · separate receipts</p>
+                                            {seatTotals.map(group => {
+                                                const label = group.seat ? `Seat ${group.seat}` : 'Unassigned table items';
+                                                return (
+                                                    <div key={group.seat || 'table'} className="grid grid-cols-1 gap-2 rounded-lg bg-muted/50 p-2">
+                                                        {waiterCanBill && (
+                                                            <Button className="w-full" onClick={() => { const t = viewOrdersTable!; setViewOrdersTable(null); navigate(seatCheckoutUrl(t, group.seat)); }}>
+                                                                Bill {label} · ₹{group.amount.toFixed(0)}
+                                                            </Button>
+                                                        )}
+                                                        <Button variant="outline" className="w-full" onClick={() => { const t = viewOrdersTable!; setViewOrdersTable(null); setUpiPayTable({ table: t, seat: group.seat, amount: group.amount }); }}>
+                                                            {label} UPI QR · ₹{group.amount.toFixed(0)}
+                                                        </Button>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    ) : grand > 0 ? (
                                         <Button variant="outline" className="w-full" onClick={() => { const t = viewOrdersTable!; setViewOrdersTable(null); setUpiPayTable({ table: t, amount: grand }); }}>Show UPI QR to pay ₹{grand.toFixed(0)}</Button>
-                                    )}
+                                    ) : null}
                                 </div>
                             );
                         })()}
@@ -1595,11 +1622,12 @@ const WaiterCompanion: React.FC = () => {
                     open={upiPayTable !== null}
                     onOpenChange={(o) => { if (!o) setUpiPayTable(null); }}
                     tableNumber={upiPayTable?.table || ''}
+                    seatId={upiPayTable?.seat}
                     amount={upiPayTable?.amount || 0}
                     upiId={shopUpi.id}
                     payeeName={shopUpi.name}
                     gstApplies={gstSettings.enabled}
-                    onSettle={() => { const t = upiPayTable?.table; setUpiPayTable(null); if (t) navigate(`/table-billing?table=${encodeURIComponent(t)}`); }}
+                    onSettle={() => { const payment = upiPayTable; setUpiPayTable(null); if (payment) navigate(seatCheckoutUrl(payment.table, payment.seat)); }}
                 />
 
                 {/* TAB: KITCHEN LIVE STATUS */}
