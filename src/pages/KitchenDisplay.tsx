@@ -21,6 +21,7 @@ import { getOrderTargetLabel, getSeatText, shouldApplyStatusUpdate, mergeOrdersC
 import { printTableOrderKOT, printSeatGroupKOT } from '@/utils/kotGenerator';
 import { triggerNewOrderPushNotification } from '@/utils/pwaPushNotifications';
 import { getPushSnapshot } from '@/utils/pushManager';
+import { isKitchenAutoPrintEnabled, setKitchenAutoPrintEnabled, loadPrintedIds, rememberPrinted, selectOrdersToAutoPrint, autoPrintKitchenOrder } from '@/utils/kitchenAutoPrint';
 import { OrderEtaControl } from '@/components/service/OrderEtaControl';
 import { KitchenBusyMode } from '@/components/service/KitchenBusyMode';
 import { PrepTimerChip, CookingTimeBadge } from '@/components/service/PrepTime';
@@ -98,6 +99,9 @@ const KitchenDisplay = () => {
     const [initialLoadDone, setInitialLoadDone] = useState(false);
     const [processingBillId, setProcessingBillId] = useState<string | null>(null);
     const [voiceEnabled, setVoiceEnabled] = useState(true);
+    const [autoPrintOn, setAutoPrintOn] = useState(isKitchenAutoPrintEnabled);
+    const autoPrintBaseline = useRef<Set<string> | null>(null);
+    const autoPrinted = useRef<Set<string>>(loadPrintedIds());
     const [currentTime, setCurrentTime] = useState(new Date());
     const [isOnline, setIsOnline] = useState(true); // Start optimistic
     const [pendingUpdatesCount, setPendingUpdatesCount] = useState(0);
@@ -127,6 +131,7 @@ const KitchenDisplay = () => {
 
     // Table orders state
     const [tableOrders, setTableOrders] = useState<KitchenTableOrder[]>([]);
+    const [tableOrdersLoaded, setTableOrdersLoaded] = useState(false);
     const knownTableOrderIds = useRef<Set<string>>(new Set());
 
     // Filters
@@ -339,11 +344,35 @@ const KitchenDisplay = () => {
 
             if (!error && data) {
                 setTableOrders(data as KitchenTableOrder[]);
+                setTableOrdersLoaded(true);
             }
         } catch (e) {
             console.warn('[Kitchen] Table orders fetch error:', e);
         }
     }, [adminId, branchFilterId]);
+
+    // Auto-print new table/QR orders on the dedicated kitchen printer (device-local, off by default)
+    useEffect(() => {
+        if (autoPrintBaseline.current === null) {
+            if (!tableOrdersLoaded) return;
+            autoPrintBaseline.current = new Set(tableOrders.map(o => o.id));
+            return;
+        }
+        if (!autoPrintOn) {
+            tableOrders.forEach(o => autoPrintBaseline.current!.add(o.id));
+            return;
+        }
+        const fresh = selectOrdersToAutoPrint(tableOrders as any[], autoPrintBaseline.current, autoPrinted.current);
+        if (!fresh.length) return;
+        fresh.forEach(o => autoPrinted.current.add(o.id));
+        rememberPrinted(autoPrinted.current);
+        (async () => {
+            for (const order of fresh) {
+                const ok = await autoPrintKitchenOrder(order).catch(() => false);
+                if (!ok) toast({ title: 'Kitchen ticket not printed', description: `Table ${(order as any).table_number}: check the kitchen printer, then use Print on the card.`, variant: 'destructive' });
+            }
+        })();
+    }, [tableOrders, autoPrintOn, tableOrdersLoaded]);
 
     // Track known bill IDs to detect new orders
     const knownBillIds = useRef<Set<string>>(new Set());
@@ -1012,6 +1041,29 @@ const KitchenDisplay = () => {
                             onChanged={fetchPrepConfig}
                         />
 
+                        <Button
+                            variant="outline"
+                            size="icon"
+                            title={autoPrintOn ? 'Auto-print new orders: on' : 'Auto-print new orders: off'}
+                            aria-label="Auto-print new orders"
+                            aria-pressed={autoPrintOn}
+                            onClick={async () => {
+                                const next = !autoPrintOn;
+                                if (next) {
+                                    const { kitchenPrinter } = await import('@/utils/kitchenPrinter');
+                                    if (!kitchenPrinter.isActive()) {
+                                        toast({ title: 'Add a kitchen printer first', description: 'Settings → Hardware → Kitchen printer. Then turn auto-print on here.', variant: 'destructive' });
+                                        return;
+                                    }
+                                }
+                                setKitchenAutoPrintEnabled(next);
+                                setAutoPrintOn(next);
+                                toast({ title: next ? 'Auto-print on' : 'Auto-print off', description: next ? 'New table and QR orders will print on the kitchen printer.' : 'Orders will only show on screen.' });
+                            }}
+                            className={cn("h-8 w-8 rounded-xl", autoPrintOn && "bg-primary text-primary-foreground border-primary")}
+                        >
+                            <Printer className="w-4 h-4" />
+                        </Button>
                         <Button
                             variant="outline"
                             size="icon"
