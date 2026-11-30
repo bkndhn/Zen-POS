@@ -2516,7 +2516,7 @@ const PublicMenu = () => {
                                         key={c.id}
                                         onClick={() => setSelectedCategory(c.id)}
                                         className={cn(
-                                            "flex-shrink-0 flex flex-col items-center gap-1 px-3 pt-2 pb-1.5 rounded-2xl text-xs font-semibold transition-all duration-200 min-w-[64px] group border",
+                                            "flex-shrink-0 flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold transition-all duration-200 group border",
                                             active
                                                 ? "text-white border-transparent shadow-md scale-[1.03]"
                                                 : "bg-white/70 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 border-gray-200/60 dark:border-slate-700 hover:border-gray-300"
@@ -2525,13 +2525,13 @@ const PublicMenu = () => {
                                             background: shopSettings?.menu_primary_color
                                                 ? `linear-gradient(135deg, ${shopSettings.menu_primary_color}, ${shopSettings.menu_secondary_color || shopSettings.menu_primary_color})`
                                                 : 'linear-gradient(135deg, #ea580c, #dc2626)',
-                                            boxShadow: `0 6px 16px -4px ${shopSettings?.menu_primary_color || '#ea580c'}66`
+                                            boxShadow: `0 3px 8px -3px ${shopSettings?.menu_primary_color || '#ea580c'}66`
                                         } : {}}
                                     >
-                                        <span className="text-xl leading-none">{c.emoji}</span>
+                                        <span className="text-sm leading-none">{c.emoji}</span>
                                         <span className="whitespace-nowrap leading-tight">{c.label}</span>
                                         <span className={cn(
-                                            "min-w-[20px] h-4 px-1 rounded-full flex items-center justify-center text-[9px] font-extrabold tabular-nums",
+                                            "min-w-[18px] h-4 px-1 rounded-full flex items-center justify-center text-[9px] font-extrabold tabular-nums",
                                             active ? "bg-white/25 text-white" : "bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-gray-400"
                                         )}>
                                             {c.count}
