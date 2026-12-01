@@ -58,6 +58,8 @@ import { syncAllMissingCalciQuickKeys } from '@/utils/calciQuickKeyUtils';
 import { ParkedCartsSheet } from '@/components/ParkedCartsSheet';
 import { addParked, removeParked, loadParked, saveParked, MAX_PARKED, type ParkedCart } from '@/utils/parkedCarts';
 import { canUsePortions, changePortion, getPortionSize, portionFactor, portionLineTotal, portionQuantity, portionUnitPrice, type PortionSize } from '@/utils/portionSize';
+import { buildCounterKitchenOrder } from '@/utils/counterKitchenOrder';
+import { seatCheckoutUrl } from '@/utils/seatCheckout';
 import { BillingMobileMenuSheet } from '@/components/BillingMobileMenuSheet';
 import { LoyaltyBadge } from '@/components/LoyaltyBadge';
 import { AddExpenseDialog } from '@/components/AddExpenseDialog';
@@ -782,6 +784,58 @@ const Billing = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [selectedTableNumber, setSelectedTableNumber] = useState<string | null>(null);
+  const [kitchenSendOpen, setKitchenSendOpen] = useState(false);
+  const [kitchenSending, setKitchenSending] = useState(false);
+  const kitchenDraftRef = useRef<ReturnType<typeof buildCounterKitchenOrder> | null>(null);
+
+  const sendCounterToKitchen = async () => {
+    if (kitchenSending || !adminId || !operatingBranchId || !selectedTableNumber || isEditMode || isAllBranchesView) return;
+    if (!navigator.onLine) {
+      toast({ title: 'Connect before sending', description: 'Your cart is unchanged. Kitchen sending requires an online connection.', variant: 'destructive' });
+      return;
+    }
+    const license = checkOfflineLicenseStatus();
+    if (!license.isValid) {
+      toast({ title: 'Subscription verification required', variant: 'destructive' });
+      return;
+    }
+    setKitchenSending(true);
+    try {
+      if (!kitchenDraftRef.current) {
+        const { data: last, error } = await supabase.from('table_orders').select('order_number')
+          .eq('admin_id', adminId).order('order_number', { ascending: false }).limit(1).maybeSingle();
+        if (error) throw error;
+        kitchenDraftRef.current = buildCounterKitchenOrder({
+          id: crypto.randomUUID(), adminId, branchId: operatingBranchId,
+          tableNumber: selectedTableNumber, orderNumber: (last?.order_number || 0) + 1,
+        }, cart, gstSettings);
+      }
+      const draft = kitchenDraftRef.current;
+      // Retain the original id and payload on retries after an uncertain network response.
+      const { error } = await supabase.from('table_orders').insert(draft);
+      if (error) {
+        const { data: existing, error: readError } = await supabase.from('table_orders').select('id')
+          .eq('id', draft.id).eq('admin_id', adminId).maybeSingle();
+        if (readError || !existing) throw error;
+      }
+      // Table occupancy is ancillary: failure must never cause a duplicate kitchen order.
+      if (selectedTableId) {
+        const { error: tableError } = await supabase.from('tables').update({ status: 'occupied' })
+          .eq('id', selectedTableId).eq('admin_id', adminId);
+        if (tableError) sonnerToast.warning('Order saved; table status could not update');
+      }
+      const tableNumber = draft.table_number;
+      kitchenDraftRef.current = null;
+      setCart([]);
+      setKitchenSendOpen(false);
+      toast({ title: 'Order sent to kitchen', description: 'Not paid yet. Complete this order in Table Billing. Kitchen auto-print must be on for a ticket.' });
+      navigate(seatCheckoutUrl(tableNumber, null));
+    } catch (error) {
+      toast({ title: 'Kitchen sending not confirmed', description: error instanceof Error ? error.message : 'Retry this order before editing the cart.', variant: 'destructive' });
+    } finally {
+      setKitchenSending(false);
+    }
+  };
 
   // Food Aggregators Integration
   const [orderChannel, setOrderChannel] = useState<'store' | 'zomato' | 'swiggy'>('store');
@@ -3995,6 +4049,12 @@ const Billing = () => {
 
           <PrinterStatusPanel inline className="shrink-0" />
 
+          {!isEditMode && <Button variant="outline" size="sm" className="shrink-0 gap-1.5"
+            disabled={isAllBranchesView || !selectedTableNumber || !cart.some(item => item.quantity > 0)}
+            onClick={() => setKitchenSendOpen(true)} title="Send unpaid table order to kitchen">
+            <UtensilsCrossed className="h-4 w-4" />Send to kitchen
+          </Button>}
+
           {/* 1-tap Accountant Daily Export */}
           <Button
             variant="outline"
@@ -4745,6 +4805,24 @@ const Billing = () => {
     )}
 
     {/* Payment Dialog */}
+    <Dialog open={kitchenSendOpen} onOpenChange={open => {
+      if (kitchenSending || (!open && kitchenDraftRef.current)) return;
+      setKitchenSendOpen(open);
+    }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Send Table {selectedTableNumber} to kitchen?</DialogTitle>
+          <DialogDescription>
+            This saves an unpaid order and opens Table Billing. No payment or stock deduction happens now.
+            Keep kitchen auto-print on to print there; do not also print the same KOT from the waiter.
+          </DialogDescription>
+        </DialogHeader>
+        <Button onClick={sendCounterToKitchen} disabled={kitchenSending}>
+          <UtensilsCrossed className="mr-2 h-4 w-4" />
+          {kitchenSending ? 'Sending…' : kitchenDraftRef.current ? 'Retry same order' : 'Send to kitchen'}
+        </Button>
+      </DialogContent>
+    </Dialog>
     <CompletePaymentDialog 
       nearExpiry={nearExpiryMap}
       open={paymentDialogOpen} 

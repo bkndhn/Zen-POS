@@ -1,4 +1,10 @@
 # Roadmap
+## Current kitchen workflow request
+- [x] Add counter Send to kitchen using pending table orders, without creating a sale or deducting stock (focused tests passed; authenticated UI flow unverified)
+- [x] Explain actual kitchen printer pairing and separate 58mm receipt calibration
+- [ ] Real QR seat checkout, blind shift close and matching Reports/Analytics totals (blocked: authenticated session unavailable for user-managed Supabase)
+- [ ] Physical kitchen/58mm print verification (blocked: actual printer inaccessible)
+
 - [x] Repair portal theme selector imports, settings wiring and related preview compilation blockers
 - [x] Finish public ordering animations, safe 60-second device caching, and mobile cart verification (isolated test data; real payments remain unverified)
 - [ ] Actual CDN edge caching (blocked: needs a configured CDN endpoint; device caching is not edge caching)
