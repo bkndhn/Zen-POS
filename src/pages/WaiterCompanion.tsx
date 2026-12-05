@@ -708,7 +708,7 @@ const WaiterCompanion: React.FC = () => {
     }, [cart, gstSettings]);
 
     // Submit table order
-    const handleSubmitOrder = async (printKOT: boolean = false) => {
+    const handleSubmitOrder = async (printKOT: boolean = false, thenBill: boolean = false) => {
         if (!selectedTable || cart.length === 0 || !adminId) return;
 
         const licStatus = checkOfflineLicenseStatus();
@@ -887,11 +887,15 @@ const WaiterCompanion: React.FC = () => {
                 title: isOffline ? '📴 Order Saved Offline' : 'Order Pushed!', 
                 description: isOffline ? `Order queued for Table ${selectedTable.table_number}. Will sync when online.` : `Order submitted for Table ${selectedTable.table_number}` 
             });
+            const billTableNo = selectedTable.table_number;
             setCart([]);
             setCustomerNote('');
             setSelectedTable(null);
             setActiveTab('tables');
             fetchTableOrders();
+            if (thenBill && !isOffline) {
+                navigate(`/table-billing?table=${encodeURIComponent(billTableNo)}`);
+            }
         } catch (err) {
             console.error('Order submission failed:', err);
             toast({ title: 'Order Failed', description: 'Could not push order to kitchen', variant: 'destructive' });
@@ -2326,6 +2330,16 @@ const WaiterCompanion: React.FC = () => {
                                     <Printer className="w-4 h-4" />
                                     {isSubmitting ? 'Printing...' : 'Send & Print KOT'}
                                 </Button>
+                                {waiterCanBill && (
+                                    <Button
+                                        type="button"
+                                        onClick={() => handleSubmitOrder(true, true)}
+                                        disabled={isSubmitting || cart.length === 0 || !navigator.onLine}
+                                        className="col-span-2 h-12 rounded-xl font-bold bg-success text-success-foreground hover:bg-success/90 flex items-center justify-center gap-1.5 text-sm shadow-md active:scale-[0.97] transition-all"
+                                    >
+                                        ⚡ {isSubmitting ? 'Sending...' : 'Send, Print KOT & Bill now'}
+                                    </Button>
+                                )}
                             </div>
                         </div>
                     </div>
