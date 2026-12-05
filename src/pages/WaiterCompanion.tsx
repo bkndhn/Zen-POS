@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { getTableArrival, formatStayDuration, getStayLevel, formatArrivalTime } from '@/utils/tableStay';
 import { SPICE_LEVELS, getSpiceLevel, toggleSpiceLevel } from '@/utils/spiceLevel';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -167,6 +168,8 @@ const WaiterCompanion: React.FC = () => {
     const [customerNote, setCustomerNote] = useState('');
     const navigate = useNavigate();
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [nowTick, setNowTick] = useState(() => Date.now());
+    useEffect(() => { const id = window.setInterval(() => setNowTick(Date.now()), 30000); return () => window.clearInterval(id); }, []);
     const [activeTab, setActiveTab] = useState<'tables' | 'orders' | 'kitchen' | 'customers' | 'menu' | 'cart'>('tables');
     const [selectedFloor, setSelectedFloor] = useState<string>('All Floors');
     const [floorMenuOpen, setFloorMenuOpen] = useState(false);
@@ -997,7 +1000,7 @@ const WaiterCompanion: React.FC = () => {
     );
 
     return (
-        <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#F9F7F5] dark:bg-gray-950 overflow-hidden">
+        <div className="flex flex-col h-[calc(100vh-4rem)] bg-background dark:bg-gray-950 overflow-hidden">
             <div className="px-2 pt-2 empty:hidden"><PrinterHealthBanner /></div>
 
             {/* ZenPOS Waiter Header */}
@@ -1005,7 +1008,7 @@ const WaiterCompanion: React.FC = () => {
                 <div className="flex items-center gap-2.5 min-w-0">
                     <div className="text-xl font-black tracking-tight leading-none flex items-center shrink-0">
                         <span className="text-gray-900 dark:text-white">Zen</span>
-                        <span className="text-[#C0392B]">POS</span>
+                        <span className="text-primary">POS</span>
                     </div>
                     <span
                         className={cn(
@@ -1038,7 +1041,7 @@ const WaiterCompanion: React.FC = () => {
                         type="button"
                         onClick={toggleDarkMode}
                         aria-label="Toggle dark mode"
-                        className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 bg-[#F9F7F5] dark:bg-gray-800 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
+                        className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 bg-background dark:bg-gray-800 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
                     >
                         {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
                     </button>
@@ -1047,7 +1050,7 @@ const WaiterCompanion: React.FC = () => {
                             {profile?.name || 'Waiter'}
                         </span>
                         <div
-                            className="w-8 h-8 rounded-full bg-[#C0392B]/15 text-[#C0392B] dark:bg-[#C0392B]/30 dark:text-red-300 flex items-center justify-center font-bold text-xs border border-[#C0392B]/20 shrink-0"
+                            className="w-8 h-8 rounded-full bg-primary/15 text-primary dark:bg-primary/30 dark:text-red-300 flex items-center justify-center font-bold text-xs border border-primary/20 shrink-0"
                             title={profile?.name || 'Waiter'}
                         >
                             {waiterInitials}
@@ -1064,7 +1067,7 @@ const WaiterCompanion: React.FC = () => {
                     className={cn(
                         'shrink-0 flex items-center transition-colors',
                         (activeTab === 'tables' || activeTab === 'menu' || activeTab === 'cart')
-                            ? 'bg-[#C0392B] text-white rounded-full px-4 py-1.5 font-semibold text-sm shadow-xs'
+                            ? 'bg-primary text-white rounded-full px-4 py-1.5 font-semibold text-sm shadow-xs'
                             : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded-full px-4 py-1.5 text-sm hover:bg-gray-200 dark:hover:bg-gray-700'
                     )}
                 >
@@ -1079,7 +1082,7 @@ const WaiterCompanion: React.FC = () => {
                     className={cn(
                         'shrink-0 flex items-center transition-colors',
                         activeTab === 'orders'
-                            ? 'bg-[#C0392B] text-white rounded-full px-4 py-1.5 font-semibold text-sm shadow-xs'
+                            ? 'bg-primary text-white rounded-full px-4 py-1.5 font-semibold text-sm shadow-xs'
                             : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded-full px-4 py-1.5 text-sm hover:bg-gray-200 dark:hover:bg-gray-700'
                     )}
                 >
@@ -1102,7 +1105,7 @@ const WaiterCompanion: React.FC = () => {
                     className={cn(
                         'shrink-0 flex items-center transition-colors',
                         activeTab === 'kitchen'
-                            ? 'bg-[#C0392B] text-white rounded-full px-4 py-1.5 font-semibold text-sm shadow-xs'
+                            ? 'bg-primary text-white rounded-full px-4 py-1.5 font-semibold text-sm shadow-xs'
                             : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded-full px-4 py-1.5 text-sm hover:bg-gray-200 dark:hover:bg-gray-700'
                     )}
                 >
@@ -1126,12 +1129,12 @@ const WaiterCompanion: React.FC = () => {
                             variant="ghost"
                             size="sm"
                             onClick={() => setActiveTab('tables')}
-                            className="h-8 px-2.5 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:text-[#C0392B] rounded-lg"
+                            className="h-8 px-2.5 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:text-primary rounded-lg"
                         >
                             <ArrowLeft className="w-3.5 h-3.5 mr-1" />
                             Floor
                         </Button>
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#C0392B]/10 text-[#C0392B] dark:text-red-300 text-xs font-bold">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-primary/10 text-primary dark:text-red-300 text-xs font-bold">
                             Table {selectedTable.table_number}
                         </span>
                         {(selectedTable.status === 'occupied' || tableOrders.some(o => o.table_number === selectedTable.table_number)) && (
@@ -1154,7 +1157,7 @@ const WaiterCompanion: React.FC = () => {
                             className={cn(
                                 'px-3 py-1 rounded-full text-xs font-semibold transition-colors',
                                 activeTab === 'menu'
-                                    ? 'bg-[#C0392B] text-white'
+                                    ? 'bg-primary text-white'
                                     : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
                             )}
                         >
@@ -1167,7 +1170,7 @@ const WaiterCompanion: React.FC = () => {
                             className={cn(
                                 'px-3 py-1 rounded-full text-xs font-semibold transition-colors flex items-center gap-1',
                                 activeTab === 'cart'
-                                    ? 'bg-[#C0392B] text-white'
+                                    ? 'bg-primary text-white'
                                     : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300',
                                 cart.length === 0 && 'opacity-40 cursor-not-allowed'
                             )}
@@ -1176,7 +1179,7 @@ const WaiterCompanion: React.FC = () => {
                             {cart.length > 0 && (
                                 <span className={cn(
                                     'px-1.5 py-0.2 rounded-full text-[10px] font-bold',
-                                    activeTab === 'cart' ? 'bg-white/20 text-white' : 'bg-[#C0392B] text-white'
+                                    activeTab === 'cart' ? 'bg-white/20 text-white' : 'bg-primary text-white'
                                 )}>
                                     {cartBadgeCount}
                                 </span>
@@ -1225,7 +1228,7 @@ const WaiterCompanion: React.FC = () => {
                                                         className={cn(
                                                             'w-full text-left px-3 py-2 text-xs font-medium flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-800',
                                                             selectedFloor === floor
-                                                                ? 'text-[#C0392B] font-bold bg-[#C0392B]/5'
+                                                                ? 'text-primary font-bold bg-primary/5'
                                                                 : 'text-gray-700 dark:text-gray-300'
                                                         )}
                                                     >
@@ -1246,7 +1249,7 @@ const WaiterCompanion: React.FC = () => {
                                         Free
                                     </span>
                                     <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-300">
-                                        <span className="w-2 h-2 rounded-full bg-[#C0392B] inline-block" />
+                                        <span className="w-2 h-2 rounded-full bg-primary inline-block" />
                                         Occupied
                                     </span>
                                     <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-300">
@@ -1258,7 +1261,7 @@ const WaiterCompanion: React.FC = () => {
                                     variant="outline"
                                     size="sm"
                                     onClick={() => setMoveDialogOpen(true)}
-                                    className="h-8 text-xs font-semibold border-[#C0392B]/30 text-[#C0392B] hover:bg-[#C0392B]/5 gap-1.5 bg-white dark:bg-gray-900 rounded-lg"
+                                    className="h-8 text-xs font-semibold border-primary/30 text-primary hover:bg-primary/5 gap-1.5 bg-white dark:bg-gray-900 rounded-lg"
                                 >
                                     <ArrowRightLeft className="w-3.5 h-3.5" />
                                     Move Table / Seat
@@ -1288,18 +1291,20 @@ const WaiterCompanion: React.FC = () => {
                                             statusStr === 'available' || statusStr === 'free'
                                                 ? 'bg-[#27AE60]'
                                                 : statusStr === 'occupied'
-                                                    ? 'bg-[#C0392B]'
+                                                    ? 'bg-primary'
                                                     : statusStr === 'cleaning'
                                                         ? 'bg-amber-500'
                                                         : 'bg-gray-400';
                                         const activeTableOrdersCount = tableOrders.filter(o => o.table_number === table.table_number).length;
+                                        const arrival = activeTableOrdersCount > 0 ? getTableArrival(tableOrders, table.table_number) : null;
+                                        const stayLevel = arrival ? getStayLevel(arrival, new Date(nowTick)) : 'normal';
 
                                         const tableCenterBox = (
                                             <div
                                                 className={cn(
                                                     'w-16 h-16 rounded-xl flex flex-col items-center justify-center font-black text-white text-lg shadow-md transition-transform group-hover:scale-105 group-active:scale-95 relative select-none',
                                                     statusBg,
-                                                    selectedTable?.id === table.id && 'ring-2 ring-offset-2 ring-[#C0392B] dark:ring-offset-gray-900',
+                                                    selectedTable?.id === table.id && 'ring-2 ring-offset-2 ring-primary dark:ring-offset-gray-900',
                                                     upcomingRes && 'ring-2 ring-yellow-400'
                                                 )}
                                             >
@@ -1318,6 +1323,27 @@ const WaiterCompanion: React.FC = () => {
                                                 onClick={() => handleSelectTable(table)}
                                                 className="group cursor-pointer flex flex-col items-center gap-1.5"
                                             >
+                                                {arrival && (
+                                                    <div className="order-last flex flex-col items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                                        <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-tight whitespace-nowrap',
+                                                            stayLevel === 'long' ? 'bg-destructive/15 text-destructive animate-pulse' : stayLevel === 'attention' ? 'bg-amber-500/15 text-amber-600' : 'bg-muted text-muted-foreground')}>
+                                                            {formatArrivalTime(arrival)} · {formatStayDuration(arrival, new Date(nowTick))}
+                                                        </span>
+                                                        <div className="flex gap-1">
+                                                            {waiterCanBill && (
+                                                                <button type="button" aria-label={`Bill table ${table.table_number}`}
+                                                                    className="text-[10px] font-bold px-2 py-1 rounded-md bg-primary text-primary-foreground active:scale-95"
+                                                                    onClick={() => navigate(`/table-billing?table=${encodeURIComponent(table.table_number)}`)}>⚡ Bill</button>
+                                                            )}
+                                                            <button type="button" aria-label={`Add items to table ${table.table_number}`}
+                                                                className="text-[10px] font-bold px-2 py-1 rounded-md border border-primary text-primary active:scale-95"
+                                                                onClick={() => handleSelectTable(table)}>+ Add</button>
+                                                            <button type="button" aria-label={`View orders for table ${table.table_number}`}
+                                                                className="text-[10px] font-bold px-2 py-1 rounded-md border border-border text-foreground active:scale-95"
+                                                                onClick={() => setViewOrdersTable(table.table_number)}>View</button>
+                                                        </div>
+                                                    </div>
+                                                )}
                                                 {isMultiAllAround ? (
                                                     <div className="flex flex-col items-center gap-1">
                                                         <div className="flex gap-1">
@@ -1372,7 +1398,7 @@ const WaiterCompanion: React.FC = () => {
                                                         <button
                                                             type="button"
                                                             onClick={handleReprintKOT(table)}
-                                                            className="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold text-[#C0392B] bg-white dark:bg-gray-800 border border-[#C0392B]/30 hover:bg-[#C0392B]/10 transition-colors"
+                                                            className="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold text-primary bg-white dark:bg-gray-800 border border-primary/30 hover:bg-primary/10 transition-colors"
                                                         >
                                                             <Printer className="w-2.5 h-2.5" />
                                                             KOT
@@ -1424,7 +1450,7 @@ const WaiterCompanion: React.FC = () => {
                                             <CardContent className="p-4 space-y-3">
                                                 <div className="flex items-center justify-between gap-2">
                                                     <div className="flex items-center gap-2">
-                                                        <span className="px-2.5 py-1 rounded-lg bg-[#C0392B] text-white text-xs font-black">
+                                                        <span className="px-2.5 py-1 rounded-lg bg-primary text-white text-xs font-black">
                                                             T{order.table_number}
                                                         </span>
                                                         <div>
@@ -1445,7 +1471,7 @@ const WaiterCompanion: React.FC = () => {
                                                                 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                                                                 : order.status === 'preparing'
                                                                     ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                                                                    : 'bg-red-100 text-[#C0392B] dark:bg-red-950/60 dark:text-red-300'
+                                                                    : 'bg-red-100 text-primary dark:bg-red-950/60 dark:text-red-300'
                                                         )}
                                                     >
                                                         {order.status}
@@ -1507,7 +1533,7 @@ const WaiterCompanion: React.FC = () => {
                                                                     type="button"
                                                                     size="sm"
                                                                     onClick={() => handleSelectTable(matchingTable)}
-                                                                    className="h-7 px-2.5 text-[11px] rounded-lg bg-[#C0392B] hover:bg-[#A93226] text-white"
+                                                                    className="h-7 px-2.5 text-[11px] rounded-lg bg-primary hover:bg-primary/90 text-white"
                                                                 >
                                                                     + Add
                                                                 </Button>
@@ -1636,7 +1662,7 @@ const WaiterCompanion: React.FC = () => {
                         <div className="grid grid-cols-3 gap-2.5">
                             <div className="bg-white dark:bg-gray-900 rounded-2xl p-3 border border-gray-100 dark:border-gray-800 text-center">
                                 <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Pending</p>
-                                <p className="text-xl font-black text-[#C0392B]">
+                                <p className="text-xl font-black text-primary">
                                     {tableOrders.filter(o => o.status === 'pending').length}
                                 </p>
                             </div>
@@ -1674,7 +1700,7 @@ const WaiterCompanion: React.FC = () => {
                                                     ? 'border-l-4 border-l-[#27AE60] border-gray-100 dark:border-gray-800'
                                                     : isPreparing
                                                         ? 'border-l-4 border-l-amber-500 border-gray-100 dark:border-gray-800'
-                                                        : 'border-l-4 border-l-[#C0392B] border-gray-100 dark:border-gray-800'
+                                                        : 'border-l-4 border-l-primary border-gray-100 dark:border-gray-800'
                                             )}
                                         >
                                             <CardContent className="p-4 space-y-2">
@@ -1682,7 +1708,7 @@ const WaiterCompanion: React.FC = () => {
                                                     <div className="flex items-center gap-2">
                                                         <span className={cn(
                                                             'px-2.5 py-1 rounded-lg text-white text-xs font-black',
-                                                            isReady ? 'bg-[#27AE60]' : isPreparing ? 'bg-amber-500' : 'bg-[#C0392B]'
+                                                            isReady ? 'bg-[#27AE60]' : isPreparing ? 'bg-amber-500' : 'bg-primary'
                                                         )}>
                                                             T{order.table_number}
                                                         </span>
@@ -1701,7 +1727,7 @@ const WaiterCompanion: React.FC = () => {
                                                                 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                                                                 : isPreparing
                                                                     ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                                                                    : 'bg-red-100 text-[#C0392B] dark:bg-red-950/60 dark:text-red-300'
+                                                                    : 'bg-red-100 text-primary dark:bg-red-950/60 dark:text-red-300'
                                                         )}>
                                                             {isReady ? 'Ready to Serve' : order.status}
                                                         </Badge>
@@ -1711,7 +1737,7 @@ const WaiterCompanion: React.FC = () => {
                                                     {orderItems.map((it: any, idx: number) => (
                                                         <span
                                                             key={idx}
-                                                            className="px-2 py-1 rounded-lg bg-[#F9F7F5] dark:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200"
+                                                            className="px-2 py-1 rounded-lg bg-background dark:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200"
                                                         >
                                                             {it.quantity ?? 1}× {it.name}
                                                         </span>
@@ -1743,7 +1769,7 @@ const WaiterCompanion: React.FC = () => {
                                 type="button"
                                 size="sm"
                                 onClick={() => navigate('/crm')}
-                                className="h-8 text-xs rounded-lg bg-[#C0392B] hover:bg-[#A93226] text-white"
+                                className="h-8 text-xs rounded-lg bg-primary hover:bg-primary/90 text-white"
                             >
                                 Open CRM
                             </Button>
@@ -1762,7 +1788,7 @@ const WaiterCompanion: React.FC = () => {
                                             <div className="space-y-1 min-w-0">
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-bold text-sm text-gray-900 dark:text-white truncate">{res.customer_name}</span>
-                                                    <Badge className="bg-[#C0392B]/10 text-[#C0392B] border-none text-[10px] font-bold">
+                                                    <Badge className="bg-primary/10 text-primary border-none text-[10px] font-bold">
                                                         T{res.table_number}
                                                     </Badge>
                                                 </div>
@@ -1800,7 +1826,7 @@ const WaiterCompanion: React.FC = () => {
                                             onClick={() => setSelectedSeatId(null)}
                                             className={cn(
                                                 'h-8 rounded-full text-xs shrink-0',
-                                                selectedSeatId === null && 'bg-[#C0392B] hover:bg-[#A93226] text-white border-[#C0392B]'
+                                                selectedSeatId === null && 'bg-primary hover:bg-primary/90 text-white border-primary'
                                             )}
                                         >
                                             Whole Table
@@ -1814,7 +1840,7 @@ const WaiterCompanion: React.FC = () => {
                                             onClick={() => setSelectedSeatId(seatLabel)}
                                             className={cn(
                                                 'h-8 rounded-full text-xs shrink-0',
-                                                selectedSeatId === seatLabel && 'bg-[#C0392B] hover:bg-[#A93226] text-white border-[#C0392B]'
+                                                selectedSeatId === seatLabel && 'bg-primary hover:bg-primary/90 text-white border-primary'
                                             )}
                                         >
                                             Seat {seatLabel}
@@ -1853,7 +1879,7 @@ const WaiterCompanion: React.FC = () => {
                                             size="icon"
                                             variant={viewMode === 'grid' ? 'default' : 'ghost'}
                                             onClick={() => setViewMode('grid')}
-                                            className={cn('h-8 w-8 rounded-lg p-0', viewMode === 'grid' && 'bg-[#C0392B] hover:bg-[#A93226] text-white')}
+                                            className={cn('h-8 w-8 rounded-lg p-0', viewMode === 'grid' && 'bg-primary hover:bg-primary/90 text-white')}
                                         >
                                             <LayoutGrid className="w-4 h-4" />
                                         </Button>
@@ -1862,7 +1888,7 @@ const WaiterCompanion: React.FC = () => {
                                             size="icon"
                                             variant={viewMode === 'list' ? 'default' : 'ghost'}
                                             onClick={() => setViewMode('list')}
-                                            className={cn('h-8 w-8 rounded-lg p-0', viewMode === 'list' && 'bg-[#C0392B] hover:bg-[#A93226] text-white')}
+                                            className={cn('h-8 w-8 rounded-lg p-0', viewMode === 'list' && 'bg-primary hover:bg-primary/90 text-white')}
                                         >
                                             <List className="w-4 h-4" />
                                         </Button>
@@ -1877,7 +1903,7 @@ const WaiterCompanion: React.FC = () => {
                                                     className={cn(
                                                         'h-7 w-7 rounded-lg text-[11px] font-extrabold transition-all',
                                                         gridCols === c
-                                                            ? 'bg-[#C0392B] text-white shadow-sm'
+                                                            ? 'bg-primary text-white shadow-sm'
                                                             : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
                                                     )}
                                                     title={`${c} per row`}
@@ -1905,7 +1931,7 @@ const WaiterCompanion: React.FC = () => {
                                             className={cn(
                                                 'h-8 rounded-full text-xs shrink-0 px-3.5 flex items-center gap-1 font-semibold transition-colors',
                                                 isSelected
-                                                    ? 'bg-[#C0392B] text-white'
+                                                    ? 'bg-primary text-white'
                                                     : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
                                             )}
                                         >
@@ -1938,12 +1964,12 @@ const WaiterCompanion: React.FC = () => {
                                         return (
                                             <Card key={item.id} className={cn('bg-white dark:bg-gray-900 overflow-hidden border border-gray-100 dark:border-gray-800 rounded-2xl shadow-xs transition-all flex flex-col justify-between group', isOutOfStock ? 'opacity-50' : 'hover:shadow-md')}>
                                                 <div className="relative">
-                                                    <div className="w-full h-24 bg-[#F9F7F5] dark:bg-gray-800 relative flex items-center justify-center overflow-hidden">
+                                                    <div className="w-full h-24 bg-background dark:bg-gray-800 relative flex items-center justify-center overflow-hidden">
                                                         {item.image_url ? (
                                                             <img src={item.image_url} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                                                         ) : (
-                                                            <div className="w-10 h-10 rounded-full bg-[#C0392B]/10 flex items-center justify-center">
-                                                                <Utensils className="w-5 h-5 text-[#C0392B]" />
+                                                            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                                                                <Utensils className="w-5 h-5 text-primary" />
                                                             </div>
                                                         )}
                                                         {(item.selling_unit || item.unit) && (
@@ -1971,7 +1997,7 @@ const WaiterCompanion: React.FC = () => {
                                                     <div className="p-2.5">
                                                         <h4 className="font-bold text-xs line-clamp-2 leading-snug text-gray-900 dark:text-white">{item.name}</h4>
                                                         <div className="flex items-center justify-between mt-1">
-                                                            <span className="text-[#C0392B] font-black text-xs block">₹{item.price.toFixed(0)}</span>
+                                                            <span className="text-primary font-black text-xs block">₹{item.price.toFixed(0)}</span>
                                                             {item.stock_quantity !== null && item.stock_quantity !== undefined && !isOutOfStock && !isLowStock && (
                                                                 <span className="text-[9px] text-gray-500 border border-gray-200 dark:border-gray-700 px-1 rounded-sm bg-gray-50 dark:bg-gray-800 whitespace-nowrap">Stk: {item.stock_quantity}</span>
                                                             )}
@@ -1987,7 +2013,7 @@ const WaiterCompanion: React.FC = () => {
                                                                             e.stopPropagation();
                                                                             handleAddToCartWithChip(item, chip);
                                                                         }}
-                                                                        className="px-1.5 py-0.5 rounded-md bg-[#C0392B]/10 hover:bg-[#C0392B]/20 text-[#C0392B] text-[9px] font-extrabold border border-[#C0392B]/20 whitespace-nowrap shrink-0 transition-colors"
+                                                                        className="px-1.5 py-0.5 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[9px] font-extrabold border border-primary/20 whitespace-nowrap shrink-0 transition-colors"
                                                                     >
                                                                         {chip}
                                                                     </button>
@@ -1999,22 +2025,22 @@ const WaiterCompanion: React.FC = () => {
 
                                                 <div className="p-2.5 pt-0">
                                                     {cartItem ? (
-                                                        <div className="flex items-center justify-between bg-[#C0392B]/10 rounded-xl p-1 border border-[#C0392B]/20">
+                                                        <div className="flex items-center justify-between bg-primary/10 rounded-xl p-1 border border-primary/20">
                                                             <Button
                                                                 size="sm"
                                                                 variant="ghost"
-                                                                className="rounded-lg h-7 w-7 p-0 hover:bg-[#C0392B]/20 text-[#C0392B]"
+                                                                className="rounded-lg h-7 w-7 p-0 hover:bg-primary/20 text-primary"
                                                                 onClick={(e) => { e.stopPropagation(); handleUpdateQty(item.id, selectedSeatId, -1); }}
                                                             >
                                                                 <Minus className="w-3.5 h-3.5" />
                                                             </Button>
-                                                            <span className="font-black text-xs text-[#C0392B]">
+                                                            <span className="font-black text-xs text-primary">
                                                                 {cartItem.quantity / (item.selling_quantity || item.base_value || 1)}
                                                             </span>
                                                             <Button
                                                                 size="sm"
                                                                 variant="ghost"
-                                                                className="rounded-lg h-7 w-7 p-0 hover:bg-[#C0392B]/20 text-[#C0392B]"
+                                                                className="rounded-lg h-7 w-7 p-0 hover:bg-primary/20 text-primary"
                                                                 onClick={(e) => { e.stopPropagation(); handleUpdateQty(item.id, selectedSeatId, 1); }}
                                                             >
                                                                 <Plus className="w-3.5 h-3.5" />
@@ -2027,7 +2053,7 @@ const WaiterCompanion: React.FC = () => {
                                                             onClick={(e) => { e.stopPropagation(); handleAddToCart(item); }}
                                                             className={cn(
                                                                 'w-full rounded-xl h-8 text-xs font-bold gap-1',
-                                                                isOutOfStock ? 'bg-muted text-muted-foreground' : 'bg-[#C0392B] hover:bg-[#A93226] text-white'
+                                                                isOutOfStock ? 'bg-muted text-muted-foreground' : 'bg-primary hover:bg-primary/90 text-white'
                                                             )}
                                                         >
                                                             <Plus className="w-3.5 h-3.5" /> Add
@@ -2048,11 +2074,11 @@ const WaiterCompanion: React.FC = () => {
                                             <Card key={item.id} className={cn('bg-white dark:bg-gray-900 overflow-hidden border border-gray-100 dark:border-gray-800 rounded-2xl shadow-xs transition-all', isOutOfStock ? 'opacity-50' : 'hover:shadow-md')}>
                                                 <CardContent className="p-3 flex items-center justify-between">
                                                     <div className="flex items-center gap-3 min-w-0 pr-2">
-                                                        <div className="w-12 h-12 rounded-xl bg-[#F9F7F5] dark:bg-gray-800 shrink-0 overflow-hidden flex items-center justify-center">
+                                                        <div className="w-12 h-12 rounded-xl bg-background dark:bg-gray-800 shrink-0 overflow-hidden flex items-center justify-center">
                                                             {item.image_url ? (
                                                                 <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" />
                                                             ) : (
-                                                                <Utensils className="w-5 h-5 text-[#C0392B]" />
+                                                                <Utensils className="w-5 h-5 text-primary" />
                                                             )}
                                                         </div>
                                                         <div className="min-w-0">
@@ -2062,7 +2088,7 @@ const WaiterCompanion: React.FC = () => {
                                                                 {isLowStock && <Badge className="bg-amber-500 hover:bg-amber-600 text-white font-bold text-[9px] px-1 py-0 h-4 border-none shrink-0">Only {item.stock_quantity} left</Badge>}
                                                             </div>
                                                             <div className="flex items-center gap-2 mt-0.5">
-                                                                <span className="text-[#C0392B] font-black text-sm">₹{item.price.toFixed(0)}</span>
+                                                                <span className="text-primary font-black text-sm">₹{item.price.toFixed(0)}</span>
                                                                 {item.stock_quantity !== null && item.stock_quantity !== undefined && !isOutOfStock && !isLowStock && (
                                                                     <span className="text-[10px] text-gray-500 border border-gray-200 dark:border-gray-700 px-1.5 py-0.5 rounded-sm bg-gray-50 dark:bg-gray-800 font-medium whitespace-nowrap">Stk: {item.stock_quantity}</span>
                                                                 )}
@@ -2082,7 +2108,7 @@ const WaiterCompanion: React.FC = () => {
                                                                                 e.stopPropagation();
                                                                                 handleAddToCartWithChip(item, chip);
                                                                             }}
-                                                                            className="px-1.5 py-0.5 rounded-md bg-[#C0392B]/10 hover:bg-[#C0392B]/20 text-[#C0392B] text-[9px] font-extrabold border border-[#C0392B]/20 whitespace-nowrap shrink-0 transition-colors"
+                                                                            className="px-1.5 py-0.5 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[9px] font-extrabold border border-primary/20 whitespace-nowrap shrink-0 transition-colors"
                                                                         >
                                                                             {chip}
                                                                         </button>
@@ -2093,20 +2119,20 @@ const WaiterCompanion: React.FC = () => {
                                                     </div>
 
                                                     {cartItem ? (
-                                                        <div className="flex items-center gap-2 bg-[#C0392B]/10 rounded-full p-1 border border-[#C0392B]/20">
+                                                        <div className="flex items-center gap-2 bg-primary/10 rounded-full p-1 border border-primary/20">
                                                             <Button
                                                                 size="sm"
                                                                 variant="ghost"
-                                                                className="rounded-full h-7 w-7 p-0 hover:bg-[#C0392B]/20 text-[#C0392B]"
+                                                                className="rounded-full h-7 w-7 p-0 hover:bg-primary/20 text-primary"
                                                                 onClick={(e) => { e.stopPropagation(); handleUpdateQty(item.id, selectedSeatId, -1); }}
                                                             >
                                                                 <Minus className="w-3.5 h-3.5" />
                                                             </Button>
-                                                            <span className="font-black text-sm w-4 text-center text-[#C0392B]">{cartItem.quantity / (item.selling_quantity || item.base_value || 1)}</span>
+                                                            <span className="font-black text-sm w-4 text-center text-primary">{cartItem.quantity / (item.selling_quantity || item.base_value || 1)}</span>
                                                             <Button
                                                                 size="sm"
                                                                 variant="ghost"
-                                                                className="rounded-full h-7 w-7 p-0 hover:bg-[#C0392B]/20 text-[#C0392B]"
+                                                                className="rounded-full h-7 w-7 p-0 hover:bg-primary/20 text-primary"
                                                                 onClick={(e) => { e.stopPropagation(); handleUpdateQty(item.id, selectedSeatId, 1); }}
                                                             >
                                                                 <Plus className="w-3.5 h-3.5" />
@@ -2119,7 +2145,7 @@ const WaiterCompanion: React.FC = () => {
                                                             onClick={(e) => { e.stopPropagation(); handleAddToCart(item); }}
                                                             className={cn(
                                                                 'rounded-full h-8 w-8 p-0',
-                                                                isOutOfStock ? 'bg-muted text-muted-foreground' : 'bg-[#C0392B] hover:bg-[#A93226] text-white'
+                                                                isOutOfStock ? 'bg-muted text-muted-foreground' : 'bg-primary hover:bg-primary/90 text-white'
                                                             )}
                                                         >
                                                             <Plus className="w-4 h-4" />
@@ -2163,7 +2189,7 @@ const WaiterCompanion: React.FC = () => {
                         </div>
 
                         {/* Cart List */}
-                        <div className="flex-1 overflow-y-auto max-h-[48vh] space-y-3 pr-1">
+                        <div className="flex-1 space-y-3 pr-1">
                             <div className="space-y-3 pr-1">
                                 {cart.map((item, idx) => (
                                     <Card key={`${item.id}-${item.seatId}-${idx}`} className="bg-white dark:bg-gray-900 p-3 border border-gray-100 dark:border-gray-800 rounded-2xl shadow-xs">
@@ -2277,7 +2303,7 @@ const WaiterCompanion: React.FC = () => {
                             </div>
                             <div className="flex justify-between items-center px-1">
                                 <span className="font-bold text-gray-600 dark:text-gray-300 text-sm">Estimated Total:</span>
-                                <span className="text-xl font-black text-[#C0392B]">₹{cartTotal.toFixed(0)}</span>
+                                <span className="text-xl font-black text-primary">₹{cartTotal.toFixed(0)}</span>
                             </div>
                             <div className="grid grid-cols-2 gap-2 pt-1">
                                 <Button
@@ -2285,9 +2311,9 @@ const WaiterCompanion: React.FC = () => {
                                     variant="outline"
                                     onClick={() => handleSubmitOrder(false)}
                                     disabled={isSubmitting || cart.length === 0}
-                                    className="h-12 rounded-xl font-semibold flex items-center justify-center gap-1.5 text-xs sm:text-sm border-[#C0392B]/40 text-[#C0392B] hover:bg-[#C0392B]/5 active:scale-[0.97] transition-all"
+                                    className="h-12 rounded-xl font-semibold flex items-center justify-center gap-1.5 text-xs sm:text-sm border-primary/40 text-primary hover:bg-primary/5 active:scale-[0.97] transition-all"
                                 >
-                                    <ChefHat className="w-4 h-4 text-[#C0392B]" />
+                                    <ChefHat className="w-4 h-4 text-primary" />
                                     {isSubmitting ? 'Pushing...' : 'Send to Kitchen'}
                                 </Button>
 
@@ -2295,7 +2321,7 @@ const WaiterCompanion: React.FC = () => {
                                     type="button"
                                     onClick={() => handleSubmitOrder(true)}
                                     disabled={isSubmitting || cart.length === 0}
-                                    className="h-12 rounded-xl font-bold bg-[#C0392B] hover:bg-[#A93226] text-white flex items-center justify-center gap-1.5 text-xs sm:text-sm shadow-md active:scale-[0.97] transition-all"
+                                    className="h-12 rounded-xl font-bold bg-primary hover:bg-primary/90 text-white flex items-center justify-center gap-1.5 text-xs sm:text-sm shadow-md active:scale-[0.97] transition-all"
                                 >
                                     <Printer className="w-4 h-4" />
                                     {isSubmitting ? 'Printing...' : 'Send & Print KOT'}
@@ -2350,14 +2376,14 @@ const WaiterCompanion: React.FC = () => {
                             onClick={item.onClick}
                             className={cn(
                                 'flex flex-col items-center justify-center gap-0.5 min-w-[56px] py-0.5 transition-colors',
-                                item.active ? 'text-[#C0392B]' : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                                item.active ? 'text-primary' : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                             )}
                         >
                             <Icon className="w-5 h-5" />
-                            <span className={cn('text-[11px]', item.active ? 'font-semibold text-[#C0392B]' : 'font-medium')}>
+                            <span className={cn('text-[11px]', item.active ? 'font-semibold text-primary' : 'font-medium')}>
                                 {item.label}
                             </span>
-                            <span className={cn('w-1.5 h-1.5 rounded-full mt-0.5', item.active ? 'bg-[#C0392B]' : 'bg-transparent')} />
+                            <span className={cn('w-1.5 h-1.5 rounded-full mt-0.5', item.active ? 'bg-primary' : 'bg-transparent')} />
                         </button>
                     );
                 })}
@@ -2368,7 +2394,7 @@ const WaiterCompanion: React.FC = () => {
                 <SheetContent side="bottom" className="rounded-t-3xl max-h-[75vh] overflow-y-auto bg-white dark:bg-gray-900">
                     <SheetHeader>
                         <SheetTitle className="text-left flex items-center gap-2">
-                            <span className="font-black text-gray-900 dark:text-white">Zen<span className="text-[#C0392B]">POS</span></span>
+                            <span className="font-black text-gray-900 dark:text-white">Zen<span className="text-primary">POS</span></span>
                             <span className="text-xs font-medium text-gray-500">Quick Actions</span>
                         </SheetTitle>
                     </SheetHeader>
@@ -2391,17 +2417,17 @@ const WaiterCompanion: React.FC = () => {
                         <button
                             type="button"
                             onClick={() => { setMoreOpen(false); setMoveDialogOpen(true); }}
-                            className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-[#F9F7F5] dark:bg-gray-800/60 hover:border-[#C0392B]/40 text-left text-xs font-semibold text-gray-800 dark:text-gray-100"
+                            className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-background dark:bg-gray-800/60 hover:border-primary/40 text-left text-xs font-semibold text-gray-800 dark:text-gray-100"
                         >
-                            <ArrowRightLeft className="w-4 h-4 text-[#C0392B] shrink-0" />
+                            <ArrowRightLeft className="w-4 h-4 text-primary shrink-0" />
                             Move Table / Seat
                         </button>
                         <button
                             type="button"
                             onClick={() => { setMoreOpen(false); setActiveTab('kitchen'); fetchTableOrders(); }}
-                            className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-[#F9F7F5] dark:bg-gray-800/60 hover:border-[#C0392B]/40 text-left text-xs font-semibold text-gray-800 dark:text-gray-100"
+                            className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-background dark:bg-gray-800/60 hover:border-primary/40 text-left text-xs font-semibold text-gray-800 dark:text-gray-100"
                         >
-                            <ChefHat className="w-4 h-4 text-[#C0392B] shrink-0" />
+                            <ChefHat className="w-4 h-4 text-primary shrink-0" />
                             Kitchen Queue
                         </button>
                         {[
@@ -2420,7 +2446,7 @@ const WaiterCompanion: React.FC = () => {
                                     key={link.to}
                                     type="button"
                                     onClick={() => { setMoreOpen(false); navigate(link.to); }}
-                                    className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-[#C0392B]/40 text-left text-xs font-semibold text-gray-800 dark:text-gray-100"
+                                    className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-primary/40 text-left text-xs font-semibold text-gray-800 dark:text-gray-100"
                                 >
                                     <LinkIcon className="w-4 h-4 text-gray-500 shrink-0" />
                                     {link.label}
@@ -2434,7 +2460,7 @@ const WaiterCompanion: React.FC = () => {
             {/* Sticky Floating Cart Bar */}
             {activeTab !== 'cart' && cart.length > 0 && createPortal(
                 <div className="fixed bottom-[72px] left-0 right-0 z-[9999] px-3 pb-1 pointer-events-none animate-in slide-in-from-bottom-5 duration-300">
-                    <div className="bg-gradient-to-r from-[#C0392B] via-[#A93226] to-[#922B21] text-white p-2.5 sm:p-3 rounded-2xl shadow-2xl border border-red-300/30 flex items-center justify-between backdrop-blur-md pointer-events-auto">
+                    <div className="bg-gradient-to-r from-primary via-primary/90 to-primary/80 text-white p-2.5 sm:p-3 rounded-2xl shadow-2xl border border-red-300/30 flex items-center justify-between backdrop-blur-md pointer-events-auto">
                         <div
                             onClick={() => setActiveTab('cart')}
                             className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
@@ -2474,7 +2500,7 @@ const WaiterCompanion: React.FC = () => {
                             <Button
                                 onClick={() => setActiveTab('cart')}
                                 size="sm"
-                                className="rounded-xl h-9 px-3 font-bold bg-white text-[#C0392B] hover:bg-white/90 shadow-md flex items-center gap-1 text-xs"
+                                className="rounded-xl h-9 px-3 font-bold bg-white text-primary hover:bg-white/90 shadow-md flex items-center gap-1 text-xs"
                             >
                                 <span>View Cart</span>
                                 <ChevronRight className="w-4 h-4" />
