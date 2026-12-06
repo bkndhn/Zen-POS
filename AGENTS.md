@@ -20,3 +20,5 @@
 - Report PIN changes revoke all tenant user unlocks and share a transaction lock with PIN verification, so old PINs cannot race revocation.- Password recovery links always target /reset-password on the public domain (never private previews) and a recovery session is held on that page until the new password is confirmed twice, so reset links cannot silently sign users into the POS.
 - Kitchen screen auto-print is device-local, off by default, prints only new pending table/QR orders to the dedicated kitchen printer (never a browser dialog) and remembers printed ids, because counter bills already print their own kitchen tickets and reloads must not reprint.
 - Counter Send to kitchen creates a pending table order and hands settlement to Table Billing; kitchen-screen auto-print handles its ticket, so sending never creates a sale or deducts stock twice.
+- Waiter billing shortcuts target an explicit seat check and open payment directly; multi-check actions show a choice to prevent charging the wrong seat.
+- Table settlement honors explicit print/no-print actions and prints only the customer receipt, because the order's kitchen ticket belongs to order submission.

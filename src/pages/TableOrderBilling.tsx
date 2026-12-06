@@ -28,6 +28,7 @@ import { checkOfflineLicenseStatus } from '@/utils/offlineLicenseManager';
 import { toast as sonnerToast } from 'sonner';
 import { useSearchParams } from 'react-router-dom';
 import { matchSeatCheckout } from '@/utils/seatCheckout';
+import { shouldPrintTablePayment } from '@/utils/tablePaymentPrint';
 
 // BroadcastChannel for instant cross-tab sync
 const billsChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('bills-updates') : null;
@@ -688,6 +689,7 @@ const TableOrderBilling: React.FC = () => {
         sendWhatsApp?: boolean;
         customerGstin?: string;
         orderType?: string;
+        printAction?: 'print' | 'no-print';
     }) => {
         if (!selectedTable || !adminId || isBilling) return;
 
@@ -1087,14 +1089,10 @@ const TableOrderBilling: React.FC = () => {
 
             const autoPrintEnabled = (localStorage.getItem(operatingBranchId ? `hotel_pos_auto_print_${operatingBranchId}` : 'hotel_pos_auto_print') ?? localStorage.getItem('hotel_pos_auto_print')) !== 'false';
 
-            if (autoPrintEnabled) {
+            if (shouldPrintTablePayment(paymentData.printAction, autoPrintEnabled)) {
                 try {
                     const { printReceipt } = await import('@/utils/bluetoothPrinter');
-                    const [receiptResult] = await Promise.allSettled([
-                        printReceipt(printData as any),
-                        printSplitKOTsWithFeedback(validItems, billNumber, printData.tableNo, paymentData.orderType),
-                    ]);
-                    const printed = receiptResult.status === 'fulfilled' && receiptResult.value;
+                    const printed = await printReceipt(printData as any);
                     if (!printed) {
                         await printBrowserReceipt(printData as any);
                     }
@@ -1102,8 +1100,6 @@ const TableOrderBilling: React.FC = () => {
                     console.error('Print failed, falling back to browser print:', printErr);
                     await printBrowserReceipt(printData as any);
                 }
-            } else {
-                await printBrowserReceipt(printData as any);
             }
 
             // 9. Save Customer details to CRM (Auto-Save on every Checkout)
@@ -1198,8 +1194,15 @@ const TableOrderBilling: React.FC = () => {
         const next = new URLSearchParams(searchParams);
         next.delete('table');
         next.delete('seat');
+        next.delete('checkout');
         setSearchParams(next, { replace: true });
-        if (match) handleTableSelect(match);
+        if (match) {
+            if (searchParams.get('checkout') === 'payment') {
+                setSelectedTable(match);
+                setSplitType(null);
+                setPaymentDialogOpen(true);
+            } else handleTableSelect(match);
+        }
         else toast({ title: `No open order for table ${deepLinkTable}${deepLinkSeat ? `, seat ${deepLinkSeat}` : ''}` });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [deepLinkTable, deepLinkSeat, loading, tables]);
@@ -1701,6 +1704,7 @@ const TableOrderBilling: React.FC = () => {
                     gstEnabled={gstSettings.enabled}
                     showOrderType={showOrderType}
                     taxRatesMap={gstSettings.taxRatesMap}
+                    autoPrintEnabled={true}
                 />
 
                 <TableMoveDialog

@@ -144,6 +144,7 @@ interface CartItem {
 
 interface TableOrder {
     id: string;
+    is_billed?: boolean;
     order_number: number;
     items: Array<{
         item_id: string;
@@ -1774,71 +1775,58 @@ const PublicMenu = () => {
     useEffect(() => {
         if (!adminId || !sessionId || !isTableMode || sessionOrders.length === 0) return;
 
-        // Subscribe to broadcast for instant updates
-        const channel = supabase.channel(`table-order-status-${sessionId}`)
-            .on('broadcast', { event: 'order-status-update' }, (payload: any) => {
-                const { order_id, status, is_billed } = payload.payload || {};
-                if (order_id && status) {
-                    setSessionOrders(prev => {
-                        const updated = prev.map(o =>
-                            o.id === order_id ? { ...o, status, ...(is_billed !== undefined ? { is_billed } : {}) } : o
-                        );
-                        // Auto-clear session when ALL orders are served+billed
-                        const allDone = updated.length > 0 && updated.every(
-                            o => (['served', 'cancelled'].includes(o.status)) && (o as any).is_billed
-                        );
-                        if (allDone && sessionStorageKey) {
-                            // Delay slightly to let UI show final status
-                            setTimeout(() => {
-                                localStorage.removeItem(sessionStorageKey);
-                                setSessionOrders([]);
-                                setShowMyOrders(false);
-                            }, 2000);
-                        }
-                        return updated;
-                    });
-                }
-            })
-            .on('broadcast', { event: 'order-eta-update' }, (payload: any) => {
-                const { order_id, eta_minutes } = payload.payload || {};
-                if (order_id && Number(eta_minutes) > 0) {
-                    setSessionOrders(prev => prev.map(o =>
-                        o.id === order_id ? { ...o, eta_minutes: Number(eta_minutes) } : o
-                    ));
-                }
-            })
-            .subscribe();
-
-        // Also subscribe to postgres_changes as fallback
-        const pgChannel = supabase.channel(`table-order-pg-${sessionId}`)
-            .on(
-                'postgres_changes',
-                {
-                    event: 'UPDATE',
-                    schema: 'public',
-                    table: 'table_orders',
-                    filter: `session_id=eq.${sessionId}`
-                },
-                (payload: any) => {
-                    const updated = payload.new;
-                    if (updated) {
-                        setSessionOrders(prev => prev.map(o =>
-                            o.id === updated.id
-                                ? { ...o, status: updated.status, eta_minutes: updated.eta_minutes ?? o.eta_minutes }
-                                : o
-                        ));
+        // Notifications are hints; only the public-safe session reader supplies order state.
+        let disposed = false;
+        let fetching = false;
+        let completionTimer: number | undefined;
+        const refreshSession = async () => {
+            if (disposed || fetching || document.hidden || !navigator.onLine) return;
+            fetching = true;
+            try {
+                const { data, error } = await (supabase as any).rpc('get_public_session_orders', {
+                    p_admin_id: adminId, p_branch_id: branchId || null,
+                    p_session_id: sessionId,
+                });
+                if (!disposed && !error && Array.isArray(data)) {
+                    setSessionOrders(data);
+                    const allDone = data.length > 0 && data.every((o: TableOrder) => ['served', 'cancelled'].includes(o.status) && o.is_billed);
+                    if (allDone && sessionStorageKey && completionTimer === undefined) {
+                        completionTimer = window.setTimeout(() => {
+                            if (disposed) return;
+                            localStorage.removeItem(sessionStorageKey);
+                            setSessionOrders([]);
+                            setShowMyOrders(false);
+                        }, 2000);
                     }
                 }
-            )
-            .subscribe();
+            } catch (error) {
+                console.warn('Order status refresh failed; retaining last confirmed state', error);
+            } finally { fetching = false; }
+        };
+        const channel = supabase.channel(`table-order-status-${sessionId}`)
+            .on('broadcast', { event: 'order-status-update' }, refreshSession)
+            .on('broadcast', { event: 'order-eta-update' }, refreshSession)
+            .subscribe((status) => { if (status === 'SUBSCRIBED') void refreshSession(); });
+        const pgChannel = supabase.channel(`table-order-pg-${sessionId}`)
+            .on('postgres_changes', {
+                event: 'UPDATE', schema: 'public', table: 'table_orders', filter: `session_id=eq.${sessionId}`
+            }, refreshSession).subscribe();
+        const refreshInterval = window.setInterval(refreshSession, 10000);
+        window.addEventListener('online', refreshSession);
+        document.addEventListener('visibilitychange', refreshSession);
 
         orderChannelRef.current = channel;
 
         return () => {
+            disposed = true;
+            window.clearInterval(refreshInterval);
+            if (completionTimer !== undefined) window.clearTimeout(completionTimer);
+            window.removeEventListener('online', refreshSession);
+            document.removeEventListener('visibilitychange', refreshSession);
             supabase.removeChannel(channel);
             supabase.removeChannel(pgChannel);
         };
-    }, [adminId, sessionId, isTableMode, sessionStorageKey, sessionOrders.length]);
+    }, [adminId, branchId, tableNo, sessionId, isTableMode, sessionStorageKey, sessionOrders.length]);
 
     // Status helpers
     const getStatusIcon = (status: string) => {

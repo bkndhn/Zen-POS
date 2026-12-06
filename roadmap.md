@@ -1,4 +1,9 @@
 # Roadmap
+## Current waiter payment and activity request
+- [ ] Seat-aware direct Send & Bill shortcuts and permission-aware billing actions
+- [ ] Complete & Print from Table Billing, without another kitchen ticket
+- [ ] Revalidate customer order updates after reconnect and missed notifications
+- [ ] Real QR seat checkout, printed kitchen ticket and Reports/handover reconciliation (blocked: no signed-in shop session or physical printer access)
 ## Current kitchen workflow request
 - [x] Add counter Send to kitchen using pending table orders, without creating a sale or deducting stock (focused tests passed; authenticated UI flow unverified)
 - [x] Explain actual kitchen printer pairing and separate 58mm receipt calibration

@@ -65,7 +65,8 @@ import { checkOfflineLicenseStatus } from '@/utils/offlineLicenseManager';
 import { usePrinter } from '@/hooks/usePrinter';
 import { RemoteOrderStatusBoard } from '@/components/reports/RemoteOrderStatusBoard';
 import { TableUpiPayDialog } from '@/components/TableUpiPayDialog';
-import { seatCheckoutUrl } from '@/utils/seatCheckout';
+import { seatCheckoutUrl, singleCheckoutSeat } from '@/utils/seatCheckout';
+import { useUserPermissions } from '@/hooks/useUserPermissions';
 
 interface Table {
     id: string;
@@ -150,6 +151,7 @@ const formatOrderElapsed = (iso?: string | null): string => {
 
 const WaiterCompanion: React.FC = () => {
     const { profile , adminProfileId } = useAuth();
+    const { hasAccess, loading: permissionsLoading } = useUserPermissions();
     const { operatingBranchId } = useBranch();
     const isOnline = useNetworkStatus();
     const adminId = adminProfileId;
@@ -178,6 +180,13 @@ const WaiterCompanion: React.FC = () => {
     const [waiterCanBill, setWaiterCanBill] = useState<boolean>(() => {
         try { return localStorage.getItem('zenpos_waiter_can_bill') === 'on'; } catch { return false; }
     });
+    const canBillFromWaiter = waiterCanBill && !permissionsLoading && profile?.role !== 'super_admin' && hasAccess('tableBilling');
+    const openTablePayment = (tableNumber: string) => {
+        if (!canBillFromWaiter) return;
+        const check = singleCheckoutSeat(tableOrders.filter(o => o.table_number === tableNumber).map(o => o.seat_id || o.seat_label || null));
+        if (check) navigate(seatCheckoutUrl(tableNumber, check.seat, true));
+        else setViewOrdersTable(tableNumber);
+    };
     const toggleWaiterCanBill = () => {
         setWaiterCanBill(prev => {
             const next = !prev;
@@ -709,7 +718,8 @@ const WaiterCompanion: React.FC = () => {
 
     // Submit table order
     const handleSubmitOrder = async (printKOT: boolean = false, thenBill: boolean = false) => {
-        if (!selectedTable || cart.length === 0 || !adminId) return;
+        if (!selectedTable || cart.length === 0 || !adminId || isSubmitting) return;
+        if (thenBill && (!canBillFromWaiter || !isOnline)) return;
 
         const licStatus = checkOfflineLicenseStatus();
         if (!licStatus.isValid) {
@@ -888,13 +898,15 @@ const WaiterCompanion: React.FC = () => {
                 description: isOffline ? `Order queued for Table ${selectedTable.table_number}. Will sync when online.` : `Order submitted for Table ${selectedTable.table_number}` 
             });
             const billTableNo = selectedTable.table_number;
+            const sentCheck = singleCheckoutSeat(cart.map(item => item.seatId));
             setCart([]);
             setCustomerNote('');
             setSelectedTable(null);
             setActiveTab('tables');
-            fetchTableOrders();
+            await fetchTableOrders();
             if (thenBill && !isOffline) {
-                navigate(`/table-billing?table=${encodeURIComponent(billTableNo)}`);
+                if (sentCheck) navigate(seatCheckoutUrl(billTableNo, sentCheck.seat, true));
+                else setViewOrdersTable(billTableNo);
             }
         } catch (err) {
             console.error('Order submission failed:', err);
@@ -1334,10 +1346,10 @@ const WaiterCompanion: React.FC = () => {
                                                             {formatArrivalTime(arrival)} · {formatStayDuration(arrival, new Date(nowTick))}
                                                         </span>
                                                         <div className="flex gap-1">
-                                                            {waiterCanBill && (
-                                                                <button type="button" aria-label={`Bill table ${table.table_number}`}
+                                                            {canBillFromWaiter && (
+                                                                <Button type="button" aria-label={`Bill table ${table.table_number}`}
                                                                     className="text-[10px] font-bold px-2 py-1 rounded-md bg-primary text-primary-foreground active:scale-95"
-                                                                    onClick={() => navigate(`/table-billing?table=${encodeURIComponent(table.table_number)}`)}>⚡ Bill</button>
+                                                                    size="sm" onClick={() => openTablePayment(table.table_number)}>⚡ Bill</Button>
                                                             )}
                                                             <button type="button" aria-label={`Add items to table ${table.table_number}`}
                                                                 className="text-[10px] font-bold px-2 py-1 rounded-md border border-primary text-primary active:scale-95"
@@ -1627,12 +1639,12 @@ const WaiterCompanion: React.FC = () => {
                                                 const label = group.seat ? `Seat ${group.seat}` : 'Unassigned table items';
                                                 return (
                                                     <div key={group.seat || 'table'} className="grid grid-cols-1 gap-2 rounded-lg bg-muted/50 p-2">
-                                                        {waiterCanBill && (
-                                                            <Button className="w-full" onClick={() => { const t = viewOrdersTable!; setViewOrdersTable(null); navigate(seatCheckoutUrl(t, group.seat)); }}>
+                                                        {canBillFromWaiter && (
+                                                            <Button className="w-full" onClick={() => { const t = viewOrdersTable; if (!t) return; setViewOrdersTable(null); navigate(seatCheckoutUrl(t, group.seat, true)); }}>
                                                                 Bill {label} · ₹{group.amount.toFixed(0)}
                                                             </Button>
                                                         )}
-                                                        <Button variant="outline" className="w-full" onClick={() => { const t = viewOrdersTable!; setViewOrdersTable(null); setUpiPayTable({ table: t, seat: group.seat, amount: group.amount }); }}>
+                                                        <Button variant="outline" className="w-full" onClick={() => { const t = viewOrdersTable; if (!t) return; setViewOrdersTable(null); setUpiPayTable({ table: t, seat: group.seat, amount: group.amount }); }}>
                                                             {label} UPI QR · ₹{group.amount.toFixed(0)}
                                                         </Button>
                                                     </div>
@@ -1640,7 +1652,7 @@ const WaiterCompanion: React.FC = () => {
                                             })}
                                         </div>
                                     ) : grand > 0 ? (
-                                        <Button variant="outline" className="w-full" onClick={() => { const t = viewOrdersTable!; setViewOrdersTable(null); setUpiPayTable({ table: t, amount: grand }); }}>Show UPI QR to pay ₹{grand.toFixed(0)}</Button>
+                                        <Button variant="outline" className="w-full" onClick={() => { const t = viewOrdersTable; if (!t) return; setViewOrdersTable(null); setUpiPayTable({ table: t, amount: grand }); }}>Show UPI QR to pay ₹{grand.toFixed(0)}</Button>
                                     ) : null}
                                 </div>
                             );
@@ -1657,7 +1669,7 @@ const WaiterCompanion: React.FC = () => {
                     upiId={shopUpi.id}
                     payeeName={shopUpi.name}
                     gstApplies={gstSettings.enabled}
-                    onSettle={() => { const payment = upiPayTable; setUpiPayTable(null); if (payment) navigate(seatCheckoutUrl(payment.table, payment.seat)); }}
+                    onSettle={() => { if (!canBillFromWaiter) return; const payment = upiPayTable; setUpiPayTable(null); if (payment) navigate(seatCheckoutUrl(payment.table, payment.seat ?? null, true)); }}
                 />
 
                 {/* TAB: KITCHEN LIVE STATUS */}
@@ -2330,14 +2342,14 @@ const WaiterCompanion: React.FC = () => {
                                     <Printer className="w-4 h-4" />
                                     {isSubmitting ? 'Printing...' : 'Send & Print KOT'}
                                 </Button>
-                                {waiterCanBill && (
+                                {canBillFromWaiter && (
                                     <Button
                                         type="button"
-                                        onClick={() => handleSubmitOrder(true, true)}
-                                        disabled={isSubmitting || cart.length === 0 || !navigator.onLine}
+                                        onClick={() => handleSubmitOrder(false, true)}
+                                        disabled={isSubmitting || cart.length === 0 || !isOnline}
                                         className="col-span-2 h-12 rounded-xl font-bold bg-success text-success-foreground hover:bg-success/90 flex items-center justify-center gap-1.5 text-sm shadow-md active:scale-[0.97] transition-all"
                                     >
-                                        ⚡ {isSubmitting ? 'Sending...' : 'Send, Print KOT & Bill now'}
+                                        ⚡ {isSubmitting ? 'Sending...' : 'Send & Bill Now'}
                                     </Button>
                                 )}
                             </div>
@@ -2419,10 +2431,10 @@ const WaiterCompanion: React.FC = () => {
                         </span>
                         <input type="checkbox" className="h-5 w-5 accent-primary shrink-0" checked={waiterCanBill} onChange={toggleWaiterCanBill} aria-label="I also do billing" />
                     </label>
-                    {waiterCanBill && selectedTable?.table_number && (
+                    {canBillFromWaiter && selectedTable?.table_number && (
                         <Button
                             className="w-full mt-3 h-12 text-base font-bold"
-                            onClick={() => { setMoreOpen(false); navigate(`/table-billing?table=${encodeURIComponent(selectedTable.table_number)}`); }}
+                            onClick={() => { setMoreOpen(false); openTablePayment(selectedTable.table_number); }}
                         >
                             <CheckCircle2 className="w-5 h-5 mr-2" /> Bill Table {selectedTable.table_number} (print & complete)
                         </Button>
@@ -2445,7 +2457,7 @@ const WaiterCompanion: React.FC = () => {
                             Kitchen Queue
                         </button>
                         {[
-                            ...(waiterCanBill ? [
+                            ...(canBillFromWaiter ? [
                                 { label: 'Table Billing', to: '/table-billing', icon: CheckCircle2 },
                                 { label: 'POS Billing', to: '/billing', icon: ShoppingCart },
                             ] : []),
@@ -2474,7 +2486,7 @@ const WaiterCompanion: React.FC = () => {
             {/* Sticky Floating Cart Bar */}
             {activeTab !== 'cart' && cart.length > 0 && createPortal(
                 <div className="fixed bottom-[72px] left-0 right-0 z-[9999] px-3 pb-1 pointer-events-none animate-in slide-in-from-bottom-5 duration-300">
-                    <div className="bg-gradient-to-r from-primary via-primary/90 to-primary/80 text-white p-2.5 sm:p-3 rounded-2xl shadow-2xl border border-red-300/30 flex items-center justify-between backdrop-blur-md pointer-events-auto">
+                    <div className="bg-gradient-to-r from-primary via-primary/90 to-primary/80 text-white p-2.5 sm:p-3 rounded-2xl shadow-2xl border border-primary/30 flex flex-wrap gap-2 items-center justify-between backdrop-blur-md pointer-events-auto">
                         <div
                             onClick={() => setActiveTab('cart')}
                             className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
@@ -2500,6 +2512,13 @@ const WaiterCompanion: React.FC = () => {
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
+                            {canBillFromWaiter && (
+                                <Button size="sm" disabled={isSubmitting || !isOnline}
+                                    onClick={() => handleSubmitOrder(false, true)}
+                                    className="h-9 px-2 font-bold bg-background text-primary hover:bg-muted text-xs">
+                                    ⚡ {isSubmitting ? 'Sending…' : 'Send & Bill'}
+                                </Button>
+                            )}
                             <Button
                                 size="icon"
                                 variant="ghost"
