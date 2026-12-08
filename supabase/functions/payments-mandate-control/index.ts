@@ -30,10 +30,11 @@ Deno.serve(async (req) => {
     const sb = admin();
     const { data: profile } = await sb
       .from('profiles')
-      .select('user_id, admin_id, role')
+      .select('user_id, admin_id, role, status')
       .eq('user_id', userId)
       .maybeSingle();
     if (!profile) return json({ error: 'Profile not found' }, 403);
+    if (profile.status !== 'active') return json({ error: 'This account is not active' }, 403);
     if (profile.role !== 'admin' && profile.role !== 'super_admin') {
       return json({ error: 'Only the shop owner can change auto-pay' }, 403);
     }

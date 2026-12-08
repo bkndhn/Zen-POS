@@ -1,11 +1,12 @@
 # Roadmap
 ## Selected security request — December 8
-- [ ] Verified linked logins and account-status protection
-- [ ] Paused platform administrator shift/mandate access and fail-closed item copying
-- [ ] Authorized payment links and safe uploaded AI images; active-owner insights
-- [ ] Protect bill totals/lines and extra charges, preserving checkout and authorized edits
-- [ ] Recent sales visibility (needs a safe decision for operational screens without Reports access)
-- [ ] Regression checks, deployment, and selected finding status updates
+- [x] Verified linked logins and account-status protection
+- [x] Paused platform administrator shift/mandate access and fail-closed item copying
+- [x] Authorized payment links and safe uploaded AI images; active-owner insights
+- [x] Protect bill totals/lines and extra charges, preserving checkout and authorized edits
+- [ ] Recent sales visibility (blocked: requires approval for narrower operational readers so kitchen, counter and waiter workflows keep working without Reports access)
+- [x] Regression checks and selected finding status updates: 232 app tests passed, 15 database checks passed with all fixtures rolled back; 16 selected findings marked fixed
+- [ ] Signed-in payment, bill-editing and shift UI verification (blocked: user-managed Supabase cannot supply a signed-in test session)
 ## Current waiter payment and activity request
 - [ ] Seat-aware direct Send & Bill shortcuts and permission-aware billing actions
 - [ ] Complete & Print from Table Billing, without another kitchen ticket
