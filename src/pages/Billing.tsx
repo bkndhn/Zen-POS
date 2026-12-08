@@ -2875,14 +2875,6 @@ const Billing = () => {
         billPayload.total_tax = totalTax;
       }
 
-      const {
-        error: billError
-      } = await supabase.from('bills').update(billPayload).eq('id', editingBill.id);
-      if (billError) {
-        console.error('Bill update error:', billError);
-        throw billError;
-      }
-
       // Anti-theft: detect items removed from a bill that already went to the kitchen
       try {
         const { data: oldLines } = await supabase
@@ -2904,16 +2896,7 @@ const Billing = () => {
         }
       } catch (e) { console.warn('anti-theft diff failed', e); }
 
-      // Delete existing bill items
-      const {
-        error: deleteError
-      } = await supabase.from('bill_items').delete().eq('bill_id', editingBill.id);
-      if (deleteError) {
-        console.error('Error deleting old bill items:', deleteError);
-        throw deleteError;
-      }
-
-      // Insert new bill items
+      // Submit all lines together; the server checks prices and calculates totals.
       const billItems = cart.map(item => {
         const baseValue = item.base_value || 1;
         const lineTotal = (item.quantity / baseValue) * item.price;
@@ -2923,6 +2906,8 @@ const Billing = () => {
           quantity: item.quantity,
           price: item.price,
           total: lineTotal,
+          base_value: baseValue,
+          unit: item.unit,
           billing_type: String(item.id).startsWith('calci-') ? 'calci' : 'pos',
           item_name_override: String(item.id).startsWith('calci-') ? item.name : undefined
         };
@@ -2958,7 +2943,11 @@ const Billing = () => {
       });
       const {
         error: itemsError
-      } = await supabase.from('bill_items').insert(billItems);
+      } = await supabase.rpc('secure_update_bill', {
+        p_bill_id: editingBill.id,
+        p_bill: billPayload,
+        p_items: billItems,
+      });
       if (itemsError) {
         console.error('Bill items error:', itemsError);
         throw itemsError;

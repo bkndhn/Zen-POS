@@ -1082,61 +1082,21 @@ class OfflineManager {
                 if (item.action === 'create') {
                     const billData = item.data.bill;
                     const itemsData = item.data.items;
-
-                    // Generate proper sequential bill number
-                    const { data: allBillNos } = await supabase
-                        .from('bills')
-                        .select('bill_no')
-                        .order('created_at', { ascending: false })
-                        .limit(100);
-
-                    let maxNumber = 55;
-                    if (allBillNos && allBillNos.length > 0) {
-                        allBillNos.forEach((bill: any) => {
-                            const match = bill.bill_no.match(/^BILL-(\d{6})$/);
-                            if (match) {
-                                const num = parseInt(match[1], 10);
-                                if (num > maxNumber) {
-                                    maxNumber = num;
-                                }
-                            }
-                        });
+                    if (!billData?.bill_no || !Array.isArray(itemsData) || itemsData.length === 0) {
+                        throw new Error('Saved bill is incomplete; it has been kept on this device.');
                     }
-                    const properBillNumber = `BILL-${String(maxNumber + 1).padStart(6, '0')}`;
-
-                    const finalBillData = {
+                    // Legacy queued bills use the same atomic checkout and retry
+                    // identity as current pending bills, preserving printed numbers.
+                    await this.syncBillToSupabase({
                         ...billData,
-                        bill_no: properBillNumber
-                    };
-
-                    const { data: createdBill, error: billError } = await supabase
-                        .from('bills')
-                        .insert(finalBillData)
-                        .select()
-                        .single();
-
-                    if (billError) throw billError;
-
-                    if (createdBill && itemsData && itemsData.length > 0) {
-                        const billItems = itemsData.map((billItem: any) => ({
-                            bill_id: createdBill.id,
-                            item_id: billItem.item_id,
-                            quantity: billItem.quantity,
-                            price: billItem.price,
-                            total: billItem.total
-                        }));
-
-                        const { error: itemsError } = await supabase
-                            .from('bill_items')
-                            .insert(billItems);
-
-                        if (itemsError) {
-                            await supabase.from('bills').delete().eq('id', createdBill.id);
-                            throw itemsError;
-                        }
-                    }
-
-                    console.log(`Offline bill synced: ${billData.bill_no} → ${properBillNumber}`);
+                        id: billData.id || item.id,
+                        items: itemsData.map((line: any) => ({
+                            ...line,
+                            name: line.name || line.item_name_override || 'Item',
+                        })),
+                        retries: item.retryCount || 0,
+                        synced: false,
+                    });
                 }
                 break;
             case 'expense':

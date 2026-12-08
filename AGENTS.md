@@ -24,3 +24,4 @@
 - Table settlement honors explicit print/no-print actions and prints only the customer receipt, because the order's kitchen ticket belongs to order submission.
 - AI menu parsing and photo matching accept validated uploaded image bytes, never caller-selected fetch URLs, to prevent external destination abuse.
 - Payment-link creation authorizes the stored caller role and the source order's branch before contacting a provider, so privileged writes cannot cross staff branch access.
+- Saved-bill edits use secure_update_bill for atomic, server-priced line replacement; direct staff money/line writes are blocked while kitchen status updates remain available.
