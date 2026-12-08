@@ -2,6 +2,7 @@
 // Gemini vision via Lovable AI Gateway. Enforces per-admin AI usage limits.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { validatedImages } from '../_shared/validatedImages.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -40,7 +41,9 @@ Deno.serve(async (req) => {
 
   let body: Body = {};
   try { body = await req.json(); } catch {}
-  const imgs = (body.images || []).slice(0, 6);
+  let imgs: string[];
+  try { imgs = validatedImages(body.images).slice(0, 6); }
+  catch (error) { return json({ error: 'invalid_images', message: error instanceof Error ? error.message : 'Invalid images.' }, 400); }
   const text = (body.text || '').slice(0, 20000);
   if (!imgs.length && !text.trim()) return json({ error: 'no_input', message: 'Provide at least one image or text' }, 400);
 

@@ -2,6 +2,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { admin, getCreds, getPlatformCreds, rzpFetch, phonepePay } from '../_shared/pg.ts';
 import { tenantIdOf, ownedBranchId, resolveSubscriptionPrice, type TenantProfile } from '../_shared/pricing.ts';
+import { mayCreateOrderLink, mayCreateSubscriptionLink } from '../_shared/paymentAccess.ts';
 
 const APP_URL = Deno.env.get('APP_URL') || 'https://zen-pos1.lovable.app';
 const APP_ORIGINS = [
@@ -54,12 +55,16 @@ Deno.serve(async (req) => {
     // The business is always resolved from the signed-in user — never from the request.
     const { data: profile } = await sb
       .from('profiles')
-      .select('id, user_id, role, admin_id')
+      .select('id, user_id, role, admin_id, status')
       .eq('user_id', userId)
       .maybeSingle();
     if (!profile) return json({ error: 'Profile not found' }, 403);
+    if (purpose === 'subscription' ? !mayCreateSubscriptionLink(profile) : !mayCreateOrderLink(profile)) {
+      return json({ error: 'You are not allowed to create this payment link' }, 403);
+    }
     const adminId = tenantIdOf(profile as TenantProfile);
-    const branchId = await ownedBranchId(adminId, body.branch_id);
+    let branchId = await ownedBranchId(adminId, body.branch_id);
+    if (body.branch_id && !branchId) return json({ error: 'Branch not found' }, 403);
 
     // The amount is always derived on the server.
     let amount = 0;
@@ -73,11 +78,18 @@ Deno.serve(async (req) => {
       if (!/^[0-9a-f-]{36}$/i.test(refId)) return json({ error: 'reference_id (order) required' }, 400);
       const { data: order } = await sb
         .from('remote_orders')
-        .select('id, admin_id, total_amount, is_paid, status')
+        .select('id, admin_id, branch_id, total_amount, is_paid, status')
         .eq('id', refId)
         .eq('admin_id', adminId)
         .maybeSingle();
       if (!order) return json({ error: 'Order not found' }, 404);
+      if (branchId && branchId !== order.branch_id) return json({ error: 'Order is not in this branch' }, 403);
+      // Use the caller's authenticated access check, not the privileged client's.
+      const { data: canWrite, error: accessError } = await anon.rpc('has_branch_write_access', {
+        target_admin_id: adminId, target_branch_id: order.branch_id,
+      });
+      if (accessError || canWrite !== true) return json({ error: 'You cannot manage this order' }, 403);
+      branchId = order.branch_id;
       if (order.is_paid) return json({ error: 'Order is already paid' }, 400);
       amount = Number(order.total_amount || 0);
       referenceId = order.id;
@@ -170,11 +182,16 @@ Deno.serve(async (req) => {
 
     // Attach the link to the source record so the app can show it
     if (purpose === 'order' && referenceId) {
-      await sb
+      const { data: linkedOrder, error: linkError } = await sb
         .from('remote_orders')
         .update({ payment_link_url: shortUrl, payment_reference: txnId })
         .eq('id', referenceId)
-        .eq('admin_id', adminId);
+        .eq('admin_id', adminId)
+        .eq('branch_id', branchId)
+        .eq('is_paid', false)
+        .select('id')
+        .maybeSingle();
+      if (linkError || !linkedOrder) return json({ error: 'The order changed; refresh before trying again' }, 409);
     }
 
     return json({ success: true, transaction_id: txnId, short_url: shortUrl, provider: creds.provider });

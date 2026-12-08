@@ -8917,6 +8917,10 @@ export type Database = {
       }
       calc_admin_branch_storage: { Args: { p_admin_id: string }; Returns: Json }
       calc_admin_storage_usage: { Args: { p_admin_id: string }; Returns: Json }
+      can_read_recent_bills: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       can_read_report_bills: {
         Args: { p_admin_id: string; p_branch_id: string }
         Returns: boolean
@@ -9709,6 +9713,10 @@ export type Database = {
             Returns: Json
           }
         | { Args: { p_bill_payload: Json; p_cart_items: Json }; Returns: Json }
+      secure_update_bill: {
+        Args: { p_bill: Json; p_bill_id: string; p_items: Json }
+        Returns: Json
+      }
       seed_branch_defaults: {
         Args: { p_source_branch_id?: string; p_target_branch_id: string }
         Returns: Json

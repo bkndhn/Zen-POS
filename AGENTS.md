@@ -22,3 +22,5 @@
 - Counter Send to kitchen creates a pending table order and hands settlement to Table Billing; kitchen-screen auto-print handles its ticket, so sending never creates a sale or deducts stock twice.
 - Waiter billing shortcuts target an explicit seat check and open payment directly; multi-check actions show a choice to prevent charging the wrong seat.
 - Table settlement honors explicit print/no-print actions and prints only the customer receipt, because the order's kitchen ticket belongs to order submission.
+- AI menu parsing and photo matching accept validated uploaded image bytes, never caller-selected fetch URLs, to prevent external destination abuse.
+- Payment-link creation authorizes the stored caller role and the source order's branch before contacting a provider, so privileged writes cannot cross staff branch access.

@@ -1,4 +1,11 @@
 # Roadmap
+## Selected security request — December 8
+- [ ] Verified linked logins and account-status protection
+- [ ] Paused platform administrator shift/mandate access and fail-closed item copying
+- [ ] Authorized payment links and safe uploaded AI images; active-owner insights
+- [ ] Protect bill totals/lines and extra charges, preserving checkout and authorized edits
+- [ ] Recent sales visibility (needs a safe decision for operational screens without Reports access)
+- [ ] Regression checks, deployment, and selected finding status updates
 ## Current waiter payment and activity request
 - [ ] Seat-aware direct Send & Bill shortcuts and permission-aware billing actions
 - [ ] Complete & Print from Table Billing, without another kitchen ticket

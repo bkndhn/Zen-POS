@@ -2,6 +2,7 @@
 // Gemini vision via Lovable AI Gateway. Enforces per-admin AI usage limits.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { validatedNamedImages } from '../_shared/validatedImages.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -40,7 +41,9 @@ Deno.serve(async (req) => {
   let body: Body;
   try { body = await req.json(); } catch { return json({error: 'invalid_json'}, 400); }
   
-  const imgs = body.images || [];
+  let imgs: { id: string; url: string }[];
+  try { imgs = validatedNamedImages(body.images); }
+  catch (error) { return json({ error: 'invalid_images', message: error instanceof Error ? error.message : 'Invalid images.' }, 400); }
   // Menu names are untrusted: keep them short, single-line, and send them as data (not instructions).
   const menuItems = (Array.isArray(body.menuItems) ? body.menuItems : [])
     .map((m) => String(m ?? '').replace(/[\r\n\t`]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80))
