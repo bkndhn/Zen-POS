@@ -2093,6 +2093,45 @@ export type Database = {
         }
         Relationships: []
       }
+      bill_order_events: {
+        Row: {
+          admin_id: string
+          bill_id: string
+          bill_no: string | null
+          branch_id: string | null
+          kitchen_status: string | null
+          service_status: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id: string
+          bill_id: string
+          bill_no?: string | null
+          branch_id?: string | null
+          kitchen_status?: string | null
+          service_status?: string | null
+          updated_at?: string
+        }
+        Update: {
+          admin_id?: string
+          bill_id?: string
+          bill_no?: string | null
+          branch_id?: string | null
+          kitchen_status?: string | null
+          service_status?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_order_events_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: true
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bills: {
         Row: {
           additional_charges: Json | null
@@ -9510,6 +9549,10 @@ export type Database = {
       }
       get_service_bills: {
         Args: { p_branch_id?: string; p_date: string; p_recent_since?: string }
+        Returns: Json
+      }
+      get_shift_sales_tally: {
+        Args: { p_branch_id: string; p_date?: string; p_shift_id?: string }
         Returns: Json
       }
       get_signup_enabled: { Args: Record<PropertyKey, never>; Returns: boolean }

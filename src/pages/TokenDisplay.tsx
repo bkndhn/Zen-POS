@@ -97,19 +97,7 @@ const TokenDisplay = () => {
         setOnline(true); setLastSync(new Date());
         return;
       }
-      let q: any = (supabase as any)
-        .from('bills')
-        .select('id, bill_no, table_no, order_type, kitchen_status, created_at')
-        .eq('admin_id', adminId)
-        .eq('date', today)
-        .or('is_deleted.is.null,is_deleted.eq.false')
-        .in('kitchen_status', ['pending', 'preparing', 'ready'])
-        .neq('service_status', 'completed')
-        .neq('service_status', 'rejected')
-        .order('created_at', { ascending: true })
-        .limit(100);
-      if (branchFilterId) q = q.eq('branch_id', branchFilterId);
-      const { data, error } = await q;
+      const { data, error } = await supabase.rpc('get_token_bills', { p_date: today, p_branch_id: branchFilterId || null });
       if (error) throw error;
       setBills(Array.isArray(data) ? data : []);
       setOnline(true); setLastSync(new Date());
@@ -195,7 +183,7 @@ const TokenDisplay = () => {
     }
     const channel = supabase
       .channel(`tokens-${adminId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bills', filter: `admin_id=eq.${adminId}` }, () => fetchBills())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bill_order_events', filter: `admin_id=eq.${adminId}` }, () => fetchBills())
       .subscribe();
     const remoteOrdersChannel = supabase
       .channel(`token-remote-orders-${adminId}`)

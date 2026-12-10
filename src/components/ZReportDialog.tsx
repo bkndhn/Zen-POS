@@ -80,52 +80,14 @@ export const ZReportDialog: React.FC<ZReportDialogProps> = ({ open, onOpenChange
         .eq('status', 'open')
         .maybeSingle();
 
-      let query = supabase
-        .from('bills')
-        .select('total_amount, payment_mode, payment_details')
-        .eq('branch_id', branchId)
-        .or('is_deleted.is.null,is_deleted.eq.false');
-        
-      if (shiftData) {
-        query = query.gte('created_at', shiftData.opened_at);
-      } else {
-        query = query.eq('date', today);
-      }
-
-      const { data, error } = await query;
-
+      const { data: tallyData, error } = await supabase.rpc('get_shift_sales_tally', { p_branch_id: branchId, p_shift_id: shiftData?.id || null, p_date: today });
       if (error) throw error;
-
-      let paymentTotals: Record<string, number> = {};
-      
-      // Initialize with configured active payment methods
-      if (validPayments.length > 0) {
-        validPayments.forEach(p => {
-          if (p.payment_type) paymentTotals[p.payment_type.toLowerCase()] = 0;
-        });
-      } else {
-        paymentTotals = { 'cash': 0, 'upi': 0, 'card': 0 };
-      }
-
-      let total = 0;
-
-      data?.forEach((bill) => {
-        total += bill.total_amount || 0;
-        const details = bill.payment_details as Record<string, number> | null;
-        
-        // Use detailed payment breakdown if available
-        if (details && typeof details === 'object' && Object.keys(details).length > 0) {
-          Object.entries(details).forEach(([key, amount]) => {
-            const mode = key.toLowerCase();
-            const val = Number(amount) || 0;
-            paymentTotals[mode] = (paymentTotals[mode] || 0) + val;
-          });
-        } else {
-          // Fallback to legacy single payment_mode
-          const mode = (bill.payment_mode || 'unknown').toLowerCase();
-          paymentTotals[mode] = (paymentTotals[mode] || 0) + (bill.total_amount || 0);
-        }
-      });
+      const tally = tallyData as { total_amount?: number; total_bills?: number; payment_totals?: Record<string, number> } | null;
+      const paymentTotals: Record<string, number> = {};
+      validPayments.forEach(p => { if (p.payment_type) paymentTotals[p.payment_type.toLowerCase()] = 0; });
+      if (!validPayments.length) Object.assign(paymentTotals, { cash: 0, upi: 0, card: 0 });
+      Object.assign(paymentTotals, tally?.payment_totals || {});
+      const total = Number(tally?.total_amount || 0);
 
       // Get branch name if available
       let bName = 'Main Branch';
@@ -150,7 +112,7 @@ export const ZReportDialog: React.FC<ZReportDialogProps> = ({ open, onOpenChange
         date: format(new Date(), 'dd-MM-yyyy hh:mm a'),
         totalAmount: total,
         paymentTotals,
-        totalBills: data?.length || 0,
+        totalBills: Number(tally?.total_bills || 0),
         branchName: bName,
         shift: shiftData,
         cashPaidOut,

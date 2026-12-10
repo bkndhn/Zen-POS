@@ -306,10 +306,11 @@ class KitchenOfflineManager {
         const updateData: any = { kitchen_status: update.status };
         if (update.status === 'ready') updateData.service_status = 'ready';
 
-        const { error } = await supabase
-          .from('bills')
-          .update(updateData)
-          .eq('id', update.billId);
+        const { data: updated, error } = await supabase.rpc('set_bill_order_status', {
+          p_bill_id: update.billId, p_kitchen_status: update.status,
+          p_service_status: update.status === 'ready' ? 'ready' : null,
+        });
+        if (!error && !updated) throw new Error('Order could not be updated');
 
         if (error) throw error;
 

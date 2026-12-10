@@ -941,17 +941,10 @@ const WaiterCompanion: React.FC = () => {
                 billRef = latest.order_number ? String(latest.order_number) : billRef;
             } else {
                 // Fallback: latest bill for this table
-                const { data: latestBill } = await (supabase as any)
-                    .from('bills')
-                    .select('*, bill_items(*, items(name, unit))')
-                    .eq('admin_id', adminId)
-                    .eq('table_no', table.table_number)
-                    .order('created_at', { ascending: false })
-                    .limit(1)
-                    .maybeSingle();
+                const { data: latestBill } = await (supabase as any).rpc('get_table_last_bill_kot', { p_table_no: String(table.table_number) });
                 if (latestBill?.bill_items?.length > 0) {
                     kotItems = latestBill.bill_items.map((bi: any) => ({
-                        name: bi.items?.name || bi.name || 'Item',
+                        name: bi.name || bi.items?.name || 'Item',
                         quantity: bi.quantity || 1,
                         unit: bi.items?.unit,
                     }));

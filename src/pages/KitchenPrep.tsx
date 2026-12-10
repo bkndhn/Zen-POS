@@ -60,36 +60,15 @@ const KitchenPrep: React.FC = () => {
       const since = new Date();
       since.setDate(since.getDate() - 42);
 
-      let billQuery = supabase
-        .from('bills')
-        .select('id, created_at')
-        .eq('admin_id', adminProfileId)
-        .eq('is_deleted', false)
-        .gte('created_at', since.toISOString())
-        .order('created_at', { ascending: false })
-        .limit(5000);
-
-      if (branchFilterId) billQuery = billQuery.eq('branch_id', branchFilterId);
-      const { data: bills, error: billErr } = await billQuery;
+      const { data: salesData, error: billErr } = await supabase.rpc('get_item_sales_lines', {
+        p_from: since.toISOString(), p_branch_id: branchFilterId || null,
+      });
       if (billErr) throw billErr;
-      if (!bills?.length) {
-        setRows([]);
-        return;
-      }
-
+      const salesLines = (Array.isArray(salesData) ? salesData : []) as any[];
+      if (!salesLines.length) { setRows([]); return; }
       const billMeta = new Map<string, Date>();
-      bills.forEach(b => billMeta.set(b.id, new Date(b.created_at)));
-
-      const ids = bills.map(b => b.id);
-      const items: { bill_id: string; item_id: string | null; quantity: number; unit: string | null; item_name_override: string | null; items: { name: string } | null }[] = [];
-      for (let i = 0; i < ids.length; i += 300) {
-        const { data, error } = await supabase
-          .from('bill_items')
-          .select('bill_id, item_id, quantity, unit, item_name_override, items(name)')
-          .in('bill_id', ids.slice(i, i + 300));
-        if (error) throw error;
-        if (data) items.push(...(data as any));
-      }
+      salesLines.forEach(b => billMeta.set(b.bill_id, new Date(b.sold_at)));
+      const items = salesLines.map(b => ({ ...b, items: { name: b.item_name } }));
 
       // Group by item name, weekday bucket and slot
       const acc = new Map<string, { itemId: string | null; unit: string; weeks: number[]; slots: Record<Slot, number>; slotDays: number }>();
@@ -215,7 +194,7 @@ const KitchenPrep: React.FC = () => {
     const bump = () => { if (t) clearTimeout(t); t = setTimeout(() => void load(), 1500); };
     const ch = supabase
       .channel(`kitchen-prep-${adminProfileId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bills', filter: `admin_id=eq.${adminProfileId}` }, bump)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bill_order_events', filter: `admin_id=eq.${adminProfileId}` }, bump)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'items', filter: `admin_id=eq.${adminProfileId}` }, bump)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'stock_adjustments', filter: `admin_id=eq.${adminProfileId}` }, bump)
       .subscribe();

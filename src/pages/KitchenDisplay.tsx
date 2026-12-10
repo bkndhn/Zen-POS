@@ -269,22 +269,7 @@ const KitchenDisplay = () => {
 
         try {
             // Always try to fetch from server first with a timeout
-            let query: any = (supabase as any)
-                .from('bills')
-                .select(`
-                    id, bill_no, created_at, kitchen_status, service_status, table_no, order_type, eta_minutes,
-                    bill_items (
-                        id, quantity, items (id, name, unit, base_value, cooking_time_mins)
-                    )
-                `)
-                .eq('admin_id', adminId)
-                .eq('date', today)
-                .or('is_deleted.is.null,is_deleted.eq.false')
-                .in('kitchen_status', ['pending', 'preparing', 'ready'])
-                .neq('service_status', 'completed')
-                .neq('service_status', 'rejected')
-                .order('created_at', { ascending: false });
-            if (branchFilterId) query = query.eq('branch_id', branchFilterId);
+            const query = supabase.rpc('get_kitchen_bills', { p_date: today, p_branch_id: branchFilterId || null });
 
             // Add timeout to prevent hanging
             const timeoutPromise = new Promise((_, reject) => {
@@ -419,6 +404,7 @@ const KitchenDisplay = () => {
             fetchTableOrders();
         }, 30000);
         return () => {
+            clearInterval(pollInterval);
             if (fetchTimeoutRef.current) clearTimeout(fetchTimeoutRef.current);
         };
     }, [fetchBills, fetchTableOrders]);
@@ -471,7 +457,7 @@ const KitchenDisplay = () => {
                 fetchTableOrders();
             })
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'table_orders' }, (payload: any) => {
-                if (payload.new?.id && payload.new?.status) {
+                if (payload.new?.bill_id && payload.new?.status) {
                     setTableOrders(prev => prev.map(o =>
                         o.id === payload.new.id && shouldApplyStatusUpdate(o.status, payload.new.status)
                             ? { ...o, ...payload.new }
@@ -494,9 +480,9 @@ const KitchenDisplay = () => {
 
         const channel = supabase
             .channel('kitchen-sync')
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bills' }, (payload) => {
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bill_order_events' }, (payload) => {
                 const billNo = payload.new?.bill_no;
-                const billId = payload.new?.id;
+                const billId = payload.new?.bill_id;
                 if (billId && !knownBillIds.current.has(billId)) {
                     knownBillIds.current.add(billId);
                     if (voiceEnabled && billNo) {
@@ -505,7 +491,7 @@ const KitchenDisplay = () => {
                 }
                 fetchBills(true);
             })
-            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'bills' }, () => {
+            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'bill_order_events' }, () => {
                 fetchBills(true);
             })
             .subscribe();
@@ -577,10 +563,11 @@ const KitchenDisplay = () => {
                 const updateData: any = { kitchen_status: status };
                 if (status === 'ready') updateData.service_status = 'ready';
 
-                const { error } = await supabase
-                    .from('bills')
-                    .update(updateData)
-                    .eq('id', billId);
+                const { data: updated, error } = await supabase.rpc('set_bill_order_status', {
+                    p_bill_id: billId, p_kitchen_status: status,
+                    p_service_status: status === 'ready' ? 'ready' : null,
+                });
+                if (!error && !updated) throw new Error('Order could not be updated');
 
                 if (error) throw error;
 
@@ -779,10 +766,8 @@ const KitchenDisplay = () => {
         setBills(prev => prev.map(b => (b.id === bill.id ? { ...b, eta_minutes: nextEta } : b)));
         alertedOverdueRef.current.delete(bill.id);
         try {
-            const { error } = await (supabase as any)
-                .from('bills')
-                .update({ eta_minutes: nextEta, eta_updated_at: new Date().toISOString() })
-                .eq('id', bill.id);
+            const { data: updated, error } = await supabase.rpc('set_bill_order_status', { p_bill_id: bill.id, p_eta_minutes: nextEta });
+            if (!error && !updated) throw new Error('Order could not be updated');
             if (error) throw error;
             toast({ title: '⏱️ Time updated', description: `Bill #${bill.bill_no} now ${formatMins(nextEta)}` });
         } catch (e) {

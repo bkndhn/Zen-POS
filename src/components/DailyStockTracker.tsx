@@ -42,18 +42,10 @@ const DailyStockTracker: React.FC<Props> = ({ items, adminId, branchId, onUpdate
     setLoading(true);
     try {
       const start = new Date(); start.setHours(0, 0, 0, 0);
-      let bq = supabase.from('bills').select('id').eq('admin_id', adminId).or('is_deleted.is.null,is_deleted.eq.false')
-        .gte('created_at', start.toISOString()).limit(5000);
-      if (branchId) bq = bq.eq('branch_id', branchId);
-      const { data: bills, error } = await bq;
+      const { data: lines, error } = await supabase.rpc('get_item_sales_lines', { p_from: start.toISOString(), p_branch_id: branchId || null });
       if (error) throw error;
-      const ids = (bills || []).map(b => b.id);
       const map: Record<string, number> = {};
-      for (let i = 0; i < ids.length; i += 300) {
-        const { data, error: e2 } = await supabase.from('bill_items').select('item_id, quantity').in('bill_id', ids.slice(i, i + 300));
-        if (e2) throw e2;
-        (data || []).forEach((r: any) => { if (r.item_id) map[r.item_id] = (map[r.item_id] || 0) + Number(r.quantity || 0); });
-      }
+      (Array.isArray(lines) ? lines : []).forEach((r: any) => { if (r.item_id) map[r.item_id] = (map[r.item_id] || 0) + Number(r.quantity || 0); });
       setSold(map);
     } catch (e: any) {
       toast({ title: 'Could not load today’s sales', description: e?.message, variant: 'destructive' });
@@ -65,7 +57,7 @@ const DailyStockTracker: React.FC<Props> = ({ items, adminId, branchId, onUpdate
   useEffect(() => {
     if (!adminId) return;
     const ch = supabase.channel(`stock-tracker-${adminId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bills', filter: `admin_id=eq.${adminId}` }, () => { void loadSold(); updRef.current(); })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bill_order_events', filter: `admin_id=eq.${adminId}` }, () => { void loadSold(); updRef.current(); })
       .subscribe();
     return () => { void supabase.removeChannel(ch); };
   }, [adminId, loadSold]);

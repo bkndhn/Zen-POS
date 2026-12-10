@@ -160,39 +160,13 @@ const ServiceArea = () => {
                 fetchTimeoutRef.current = setTimeout(() => reject(new Error('Timeout')), 8000);
             });
 
-            // 1. Fetch Active Bills
-            let activeQuery: any = (supabase as any)
-                .from('bills')
-                .select(`
-                    id, bill_no, total_amount, date, created_at,
-                    service_status, kitchen_status, status_updated_at, table_no, order_type,
-                    bill_items (
-                        id, quantity, price, total,
-                        items (id, name, price, unit, base_value)
-                    )
-                `)
-                .eq('admin_id', adminId)
-                .eq('date', today)
-                .or('is_deleted.is.null,is_deleted.eq.false')
-                .in('service_status', ['pending', 'ready', 'preparing'])
-                .order('created_at', { ascending: false });
-            if (branchFilterId) activeQuery = activeQuery.eq('branch_id', branchFilterId);
-
-            // 2. Fetch Recently Processed (for Undo)
-            const recentQuery = (supabase as any)
-                .from('bills')
-                .select('id, bill_no, service_status, status_updated_at')
-                .eq('admin_id', adminId)
-                .eq('date', today)
-                .in('service_status', ['completed', 'rejected'])
-                .gte('status_updated_at', fiveMinutesAgo)
-                .order('status_updated_at', { ascending: false })
-                .limit(10);
-
-            const [activeResult, recentResult] = await Promise.race([
-                Promise.all([activeQuery, recentQuery]),
+            const result = await Promise.race([
+                supabase.rpc('get_service_bills', { p_date: today, p_branch_id: branchFilterId || null, p_recent_since: fiveMinutesAgo }),
                 timeoutPromise
             ]) as any;
+            if (result.error) throw result.error;
+            const activeResult = { data: result.data?.active || [], error: null };
+            const recentResult = { data: result.data?.recent || [], error: null };
 
             if (fetchTimeoutRef.current) clearTimeout(fetchTimeoutRef.current);
 
@@ -332,7 +306,7 @@ const ServiceArea = () => {
     useEffect(() => {
         const channel = supabase
             .channel('service-area-postgres')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'bills' }, (payload) => {
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'bill_order_events' }, (payload) => {
                 console.log('[ServiceArea] postgres_changes:', payload);
                 debouncedFetch(true);
             })
@@ -597,13 +571,10 @@ const ServiceArea = () => {
 
         // 2. Perform background update
         try {
-            const { error } = await supabase
-                .from('bills')
-                .update({
-                    service_status: status,
-                    status_updated_at: new Date().toISOString(),
-                } as any)
-                .eq('id', billId);
+            const { data: updated, error } = await supabase.rpc('set_bill_order_status', {
+                p_bill_id: billId, p_service_status: status, p_touch_status_time: true,
+            });
+            if (!error && !updated) throw new Error('Order could not be updated');
 
             if (error) throw error;
 

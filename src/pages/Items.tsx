@@ -242,13 +242,9 @@ const Items: React.FC = () => {
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
       
-      const { data } = await supabase
-        .from('bill_items')
-        .select('item_id, quantity, bills!inner(admin_id, is_deleted, created_at)')
-        .eq('bills.admin_id', adminId)
-        .eq('bills.is_deleted', false)
-        .gte('bills.created_at', thirtyDaysAgo.toISOString())
-        .not('item_id', 'is', null);
+      const { data: lines, error } = await supabase.rpc('get_item_sales_lines', { p_from: thirtyDaysAgo.toISOString() });
+      if (error) throw error;
+      const data = (Array.isArray(lines) ? lines : []) as { item_id: string | null; quantity: number }[];
 
       if (data && data.length > 0) {
         const salesMap = new Map<string, number>();

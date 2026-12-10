@@ -734,6 +734,8 @@ const Billing = () => {
     const branchId = operatingBranchId || profile?.id;
     const todayStr = new Date().toISOString().split('T')[0];
     try {
+      const { data: allowed, error: permissionError } = await supabase.rpc('can_read_report_bills', { p_admin_id: adminId, p_branch_id: branchId || null });
+      if (permissionError || !allowed) throw new Error('Reports access and an unlocked report PIN are required');
       let q = (supabase as any)
         .from('bills')
         .select('bill_no, created_at, payment_mode, total_amount, total_tax, discount, round_off, is_deleted')

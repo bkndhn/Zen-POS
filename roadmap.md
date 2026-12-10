@@ -4,7 +4,7 @@
 - [x] Paused platform administrator shift/mandate access and fail-closed item copying
 - [x] Authorized payment links and safe uploaded AI images; active-owner insights
 - [x] Protect bill totals/lines and extra charges, preserving checkout and authorized edits
-- [ ] Recent sales visibility (blocked: requires approval for narrower operational readers so kitchen, counter and waiter workflows keep working without Reports access)
+- [ ] Recent sales visibility — approved December 9: deploy order-only readers, rewire consumers, tighten sales RLS, verify regressions and update only the selected finding
 - [x] Regression checks and selected finding status updates: 232 app tests passed, 15 database checks passed with all fixtures rolled back; 16 selected findings marked fixed
 - [ ] Signed-in payment, bill-editing and shift UI verification (blocked: user-managed Supabase cannot supply a signed-in test session)
 ## Current waiter payment and activity request
@@ -93,3 +93,10 @@
 - [ ] Seat-wise checkout entry on waiter and counter, independent receipts
 - [ ] Blind thermal handover slip containing opening float and denomination counts, never expected cash
 - [ ] Physical waiter receipt calibration (blocked: actual printer inaccessible)
+
+## Approved safe sales-access fix
+- [x] Add private checked operational readers and non-financial live update events
+- [x] Rewire kitchen, service, waiter KOT, tokens, customer display, numbering, stock/prep and current-shift tally
+- [ ] Restrict shared sales to authorized Reports users; preserve cashier-own receipts
+- [ ] Run rollback-only database checks and app regression tests; re-scan selected finding
+- [ ] Signed-in live screen and physical print checks (blocked: no mintable session for user-managed Supabase or printer access)

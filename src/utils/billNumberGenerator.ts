@@ -27,25 +27,15 @@ export const syncBillCounter = async (adminId: string | null | undefined, branch
     ];
 
     try {
-        let query = supabase
-            .from('bills')
-            .select('bill_no')
-            .eq('admin_id', adminId);
-            // NOTE: No branch_id filter — we query ALL bills for this tenant to find the true max.
-
+        let since: string | null = null;
         if (!continueBillFromYesterday) {
-            // Only look at today's bills for daily reset mode
             const startOfDay = new Date();
             startOfDay.setHours(0, 0, 0, 0);
-            query = query.gte('created_at', startOfDay.toISOString());
+            since = startOfDay.toISOString();
         }
-
-        // Fetch last 200 bills to robustly find the max number, bypassing any out-of-order created_at from offline syncs
-        const { data } = await query
-            .not('bill_no', 'like', 'BILL-OFF-%')
-            .not('bill_no', 'like', 'BILL-ONLINE-%')
-            .order('created_at', { ascending: false })
-            .limit(200);
+        const { data: numbers, error } = await supabase.rpc('get_bill_number_seed', { p_since: since });
+        if (error) throw error;
+        const data = Array.isArray(numbers) ? numbers.map(bill_no => ({ bill_no: String(bill_no) })) : [];
 
         let dbMax = 0;
         if (data && data.length > 0) {

@@ -200,7 +200,7 @@ function computeTrend(current: number, previous: number, isMarginPoints = false)
   return { hasBaseline: false, isPositive: true, label: '0.0%' };
 }
 
-const Dashboard = () => {
+const DashboardContent = () => {
   const { profile, adminProfileId } = useAuth();
   const { setActiveBranchId } = useBranch();
   const { t } = useTranslation();
@@ -1275,6 +1275,23 @@ const Dashboard = () => {
       </div>
     </div>
   );
+};
+
+const Dashboard = () => {
+  const { adminProfileId } = useAuth();
+  const { branchFilterId } = useBranchScopedQuery();
+  const [canReadSales, setCanReadSales] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setCanReadSales(null);
+    if (!adminProfileId) return;
+    supabase.rpc('can_read_report_bills', { p_admin_id: adminProfileId, p_branch_id: branchFilterId || null })
+      .then(({ data, error }) => { if (!cancelled) setCanReadSales(!error && data === true); });
+    return () => { cancelled = true; };
+  }, [adminProfileId, branchFilterId]);
+  if (canReadSales === null) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (!canReadSales) return <div className="p-6 text-muted-foreground">Sales dashboard requires Reports access and an unlocked report PIN.</div>;
+  return <DashboardContent />;
 };
 
 export default Dashboard;

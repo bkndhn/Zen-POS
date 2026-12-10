@@ -161,12 +161,10 @@ const StockManagement: React.FC = () => {
       try {
         const sevenDaysAgo = new Date();
         sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-        const { data: salesData } = await supabase
-          .from('bill_items')
-          .select('item_id, quantity, bills!inner(admin_id)')
-          .eq('bills.admin_id', adminId)
-          .gte('created_at', sevenDaysAgo.toISOString());
-        
+        const { data: lines, error: salesError } = await supabase.rpc('get_item_sales_lines', { p_from: sevenDaysAgo.toISOString(), p_include_deleted: true });
+        if (salesError) throw salesError;
+        const salesData = Array.isArray(lines) ? lines : [];
+
         setRecentSales(salesData || []);
         offlineManager.cacheQueryResult('bill_items', 'recent_sales', salesData || []).catch(() => {});
       } catch (salesErr) {

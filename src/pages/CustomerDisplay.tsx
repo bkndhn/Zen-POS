@@ -343,17 +343,11 @@ const CustomerDisplay = () => {
         try {
             const now   = new Date();
             const today = now.toISOString().split('T')[0];
-            let query   = (supabase as any)
-                .from('bills')
-                .select('id, bill_no, created_at, kitchen_status, service_status')
-                .gte('created_at', `${today}T00:00:00`)
-                .in('kitchen_status', ['pending', 'preparing', 'ready'])
-                .order('created_at', { ascending: true });
-            if (urlAdminId) query = query.eq('admin_id', urlAdminId);
-            if (urlBranchId) query = query.eq('branch_id', urlBranchId);
-            const { data, error } = await query;
+            const { data, error } = await supabase.rpc('get_token_bills', {
+                p_since: `${today}T00:00:00`, p_branch_id: urlBranchId || null, p_open_only: false,
+            });
             if (error) throw error;
-            setBills(data || []);
+            setBills(Array.isArray(data) ? data as unknown as DisplayBill[] : []);
         } catch (err) {
             console.error('CustomerDisplay fetch error:', err);
         } finally {
@@ -372,7 +366,7 @@ const CustomerDisplay = () => {
     useEffect(() => {
         if (mode !== 'token' || !urlAdminId) return;
         const channel = supabase.channel('customer_display_bills')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'bills' }, fetchBills)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'bill_order_events' }, fetchBills)
             .subscribe();
         return () => { supabase.removeChannel(channel); };
     }, [urlAdminId, fetchBills, mode]);

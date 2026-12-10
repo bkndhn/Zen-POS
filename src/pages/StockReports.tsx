@@ -59,12 +59,12 @@ const StockReports: React.FC = () => {
         const today = format(new Date(), 'yyyy-MM-dd');
         const [rec, bi] = await Promise.all([
           (supabase as any).from('recipes').select('item_id,quantity,ingredients(cost_per_unit)').eq('admin_id', adminId),
-          (supabase as any).from('bill_items').select('item_id,quantity,bills!inner(admin_id,date,is_deleted)').eq('bills.admin_id', adminId).eq('bills.date', today).limit(5000),
+          supabase.rpc('get_item_sales_lines', { p_date: today }),
         ]);
         const rc: Record<string, number> = {};
         (rec.data || []).forEach((r: any) => { rc[r.item_id] = (rc[r.item_id] || 0) + Number(r.quantity || 0) * Number(r.ingredients?.cost_per_unit || 0); });
         const sq: Record<string, number> = {};
-        (bi.data || []).forEach((b: any) => { if (b.bills?.is_deleted) return; sq[b.item_id] = (sq[b.item_id] || 0) + Number(b.quantity || 0); });
+        (Array.isArray(bi.data) ? bi.data : []).forEach((b: any) => { if (b.bills?.is_deleted) return; sq[b.item_id] = (sq[b.item_id] || 0) + Number(b.quantity || 0); });
         setRecipeCost(rc); setSoldQty(sq);
       } catch (e) { console.warn('recipe cost load failed', e); }
     })();
