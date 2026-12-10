@@ -9166,6 +9166,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      get_bill_number_seed: { Args: { p_since?: string }; Returns: Json }
       get_branch_scoped_shop_settings: {
         Args: { p_branch_id: string; p_user_id: string }
         Returns: {
@@ -9311,6 +9312,20 @@ export type Database = {
         }
       }
       get_internal_secret: { Args: { p_name: string }; Returns: string }
+      get_item_sales_lines: {
+        Args: {
+          p_branch_id?: string
+          p_date?: string
+          p_from?: string
+          p_include_deleted?: boolean
+          p_to?: string
+        }
+        Returns: Json
+      }
+      get_kitchen_bills: {
+        Args: { p_branch_id?: string; p_date: string }
+        Returns: Json
+      }
       get_my_admin_id: { Args: Record<PropertyKey, never>; Returns: string }
       get_my_auth_providers: {
         Args: Record<PropertyKey, never>
@@ -9493,7 +9508,21 @@ export type Database = {
         Args: { p_device_id: string; p_order_id: string }
         Returns: Json
       }
+      get_service_bills: {
+        Args: { p_branch_id?: string; p_date: string; p_recent_since?: string }
+        Returns: Json
+      }
       get_signup_enabled: { Args: Record<PropertyKey, never>; Returns: boolean }
+      get_table_last_bill_kot: { Args: { p_table_no: string }; Returns: Json }
+      get_token_bills: {
+        Args: {
+          p_branch_id?: string
+          p_date?: string
+          p_open_only?: boolean
+          p_since?: string
+        }
+        Returns: Json
+      }
       get_token_display_key: { Args: { p_rotate?: boolean }; Returns: string }
       get_user_admin_id: { Args: Record<PropertyKey, never>; Returns: string }
       has_branch_read_access: {
@@ -9716,6 +9745,16 @@ export type Database = {
       seed_branch_defaults: {
         Args: { p_source_branch_id?: string; p_target_branch_id: string }
         Returns: Json
+      }
+      set_bill_order_status: {
+        Args: {
+          p_bill_id: string
+          p_eta_minutes?: number
+          p_kitchen_status?: string
+          p_service_status?: string
+          p_touch_status_time?: boolean
+        }
+        Returns: boolean
       }
       set_report_pin: {
         Args: { p_branch_id: string; p_pin: string }
