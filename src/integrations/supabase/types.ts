@@ -9350,6 +9350,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_customer_favourite_items: { Args: { p_phone: string }; Returns: Json }
       get_internal_secret: { Args: { p_name: string }; Returns: string }
       get_item_sales_lines: {
         Args: {
@@ -9402,6 +9403,7 @@ export type Database = {
           upi_qr_image_url: string
         }[]
       }
+      get_popular_order_items: { Args: { p_limit?: number }; Returns: Json }
       get_public_feedback_form: { Args: { p_slug: string }; Returns: Json }
       get_public_item_categories: {
         Args: { p_admin_id: string }

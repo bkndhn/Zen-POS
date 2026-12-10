@@ -42,19 +42,9 @@ export const CustomerQuickLookup: React.FC<Props> = ({ phone, onFoundName, duesT
       if (cancelled || !data) return;
       setFound(data as Found);
       if (data.name) onFoundName?.(data.name);
-      const { data: bills } = await supabase
-        .from('bills')
-        .select('bill_items(quantity, items(name))')
-        .eq('admin_id', adminProfileId)
-        .ilike('customer_phone', `%${digits}`)
-        .order('created_at', { ascending: false })
-        .limit(20);
+      const { data: favourites } = await supabase.rpc('get_customer_favourite_items', { p_phone: digits });
       if (cancelled) return;
-      const tally: Record<string, number> = {};
-      (bills || []).forEach((b: any) => (b.bill_items || []).forEach((bi: any) => {
-        const n = bi.items?.name; if (n) tally[n] = (tally[n] || 0) + Number(bi.quantity || 0);
-      }));
-      setFavs(Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n]) => n));
+      setFavs(Array.isArray(favourites) ? favourites.map(String) : []);
     }, 300);
     return () => { cancelled = true; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

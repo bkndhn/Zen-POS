@@ -18,55 +18,9 @@ export const useMostSoldItems = (limit: number = 10) => {
   const [loading, setLoading] = useState(true);
 
   const fetchMostSoldItems = async (): Promise<MostSoldItem[]> => {
-    // Inner join drops rows whose item was deleted; filter on the real FK column.
-    const { data, error } = await supabase
-      .from('bill_items')
-      .select(`
-        quantity,
-        total,
-        items!inner (
-          id,
-          name,
-          category,
-          price,
-          image_url
-        )
-      `)
-      .not('item_id', 'is', null)
-      .limit(5000);
-
+    const { data, error } = await supabase.rpc('get_popular_order_items', { p_limit: limit });
     if (error) throw error;
-
-    // Aggregate data by item
-    const itemMap = new Map<string, MostSoldItem>();
-    
-    data?.forEach(billItem => {
-      if (billItem.items) {
-        const item = billItem.items as any;
-        const key = item.id;
-        
-        if (itemMap.has(key)) {
-          const existing = itemMap.get(key)!;
-          existing.total_quantity += billItem.quantity;
-          existing.total_revenue += billItem.total;
-        } else {
-          itemMap.set(key, {
-            id: item.id,
-            name: item.name,
-            category: item.category,
-            price: item.price,
-            total_quantity: billItem.quantity,
-            total_revenue: billItem.total,
-            image_url: item.image_url
-          });
-        }
-      }
-    });
-
-    // Sort by quantity and limit results
-    return Array.from(itemMap.values())
-      .sort((a, b) => b.total_quantity - a.total_quantity)
-      .slice(0, limit);
+    return (Array.isArray(data) ? data : []) as unknown as MostSoldItem[];
   };
 
   const loadMostSoldItems = async () => {

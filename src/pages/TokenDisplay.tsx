@@ -99,7 +99,7 @@ const TokenDisplay = () => {
       }
       const { data, error } = await supabase.rpc('get_token_bills', { p_date: today, p_branch_id: branchFilterId || null });
       if (error) throw error;
-      setBills(Array.isArray(data) ? data : []);
+      setBills(Array.isArray(data) ? data as unknown as TokenBill[] : []);
       setOnline(true); setLastSync(new Date());
     } catch {
       setOnline(false);
