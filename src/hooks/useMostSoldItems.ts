@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { cachedFetch, CACHE_KEYS, dataCache } from '@/utils/cacheUtils';
 
@@ -14,6 +15,8 @@ interface MostSoldItem {
 }
 
 export const useMostSoldItems = (limit: number = 10) => {
+  const { profile, adminProfileId } = useAuth();
+  const cacheKey = `${CACHE_KEYS.MOST_SOLD_ITEMS}:order-only:${adminProfileId}:${profile?.user_id}`;
   const [mostSoldItems, setMostSoldItems] = useState<MostSoldItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -27,7 +30,7 @@ export const useMostSoldItems = (limit: number = 10) => {
     try {
       setLoading(true);
       const items = await cachedFetch(
-        CACHE_KEYS.MOST_SOLD_ITEMS,
+        cacheKey,
         fetchMostSoldItems,
         5 * 60 * 1000 // 5 minutes cache
       );
@@ -44,8 +47,8 @@ export const useMostSoldItems = (limit: number = 10) => {
     loadMostSoldItems();
 
     // Subscribe to cache changes
-    const unsubscribe = dataCache.subscribe(CACHE_KEYS.MOST_SOLD_ITEMS, () => {
-      const cached = dataCache.get<MostSoldItem[]>(CACHE_KEYS.MOST_SOLD_ITEMS);
+    const unsubscribe = dataCache.subscribe(cacheKey, () => {
+      const cached = dataCache.get<MostSoldItem[]>(cacheKey);
       if (cached) {
         setMostSoldItems(cached);
         setLoading(false);
@@ -53,10 +56,10 @@ export const useMostSoldItems = (limit: number = 10) => {
     });
 
     return unsubscribe;
-  }, []);
+  }, [cacheKey]);
 
   const refreshMostSoldItems = () => {
-    dataCache.invalidate(CACHE_KEYS.MOST_SOLD_ITEMS);
+    dataCache.invalidate(cacheKey);
     loadMostSoldItems();
   };
 
