@@ -100,3 +100,9 @@
 - [x] Restrict shared sales to authorized Reports users; preserve cashier-own receipts
 - [x] Run 23 rollback-only database checks and 236 app tests (13 skipped); security rescan completed and only the selected finding marked fixed
 - [ ] Signed-in live screen and physical print checks (blocked: no mintable session for user-managed Supabase or printer access)
+
+## Handover tracking and publish
+- [x] Shifts report: per-cashier safe drop, float handed over, over/short and float carry-over check (4 rule tests)
+- [ ] Publish and refresh counter/kitchen tablets (publish from this chat; each tablet must be closed and reopened by staff)
+- [ ] Real two-seat QR order, kitchen ticket print and handover slip vs Reports (blocked: needs a signed-in shop session and the physical printer)
+

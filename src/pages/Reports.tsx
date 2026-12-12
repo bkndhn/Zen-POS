@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import RemoteOrderStatusBoard from '@/components/reports/RemoteOrderStatusBoard';
 import WaiterPerformance from '@/components/reports/WaiterPerformance';
 import CashRegisterLive from '@/components/reports/CashRegisterLive';
+import { summarizeCashierHandovers, floatCarryOverGaps } from '@/utils/cashierHandover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -56,6 +57,7 @@ interface ShiftRecon {
   handover_float?: number;
   handover_staff?: string;
   closed_by?: string;
+  branch_id?: string | null;
 }
 
 import { PinLockGuard } from '@/components/PinLockGuard';
@@ -206,6 +208,31 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
     fetchShifts();
   }, [adminId, operatingBranchId, rangeStart, rangeEnd]);
 
+  // Cashier names for the handover view (same-shop staff only, by access rules).
+  const [cashierNames, setCashierNames] = React.useState<Record<string, string>>({});
+  const cashierIdsKey = React.useMemo(
+    () => [...new Set(recons.map(r => r.closed_by).filter(Boolean) as string[])].sort().join(','),
+    [recons],
+  );
+  React.useEffect(() => {
+    if (!cashierIdsKey) { setCashierNames({}); return; }
+    let cancelled = false;
+    supabase.from('profiles').select('id, name').in('id', cashierIdsKey.split(',')).then(({ data }) => {
+      if (cancelled) return;
+      const map: Record<string, string> = {};
+      (data || []).forEach((p: any) => { if (p.name) map[p.id] = p.name; });
+      setCashierNames(map);
+    });
+    return () => { cancelled = true; };
+  }, [cashierIdsKey]);
+
+  const cashierSummary = React.useMemo(() => summarizeCashierHandovers(recons, cashierNames), [recons, cashierNames]);
+  const floatGaps = React.useMemo(() => floatCarryOverGaps(recons), [recons]);
+  const floatGapByShift = React.useMemo(() => new Map(floatGaps.map(g => [g.shiftId, g])), [floatGaps]);
+  const totalSafeDrop = recons.reduce((s, r) => s + (Number(r.safe_drop) || 0), 0);
+  const latestFloat = recons.length ? Number(recons[0].handover_float) || 0 : 0;
+  const cashierOf = (r: ShiftRecon) => (r.closed_by && cashierNames[r.closed_by]) || '—';
+
   const totalCashSettled = recons.reduce((s, r) => s + (r.actual_cash || 0), 0);
   const totalDigital = recons.reduce((s, r) => {
     const pb = r.payment_breakdown || {};
@@ -214,12 +241,13 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
   const netVariance = recons.reduce((s, r) => s + (r.variance || 0), 0);
 
   const exportCSV = () => {
-    const headers = ['Date', 'Shift Name', 'Duration (min)', 'Opening Cash', 'Cash Sales', 'Expected Cash', 'Actual Cash', 'Variance', 'Total Sales', 'Bills', 'Safe Drop', 'Handover Float', 'Handover To', 'Notes'];
+    const headers = ['Date', 'Shift Name', 'Cashier', 'Duration (min)', 'Opening Cash', 'Cash Sales', 'Expected Cash', 'Actual Cash', 'Variance', 'Total Sales', 'Bills', 'Safe Drop', 'Handover Float', 'Handover To', 'Notes'];
     const rows = recons.map(r => {
       const dur = r.closed_at && r.opened_at ? Math.round((new Date(r.closed_at).getTime() - new Date(r.opened_at).getTime()) / 60000) : '';
       return [
         format(new Date(r.opened_at), 'dd-MM-yyyy HH:mm'),
         r.shift_name || 'General Shift',
+        (r.closed_by && cashierNames[r.closed_by]) || '',
         dur,
         r.opening_cash,
         r.cash_sales,
@@ -283,12 +311,57 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
           <Download className="w-3.5 h-3.5" /> Export CSV
         </button>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">Total Shifts</p><p className="text-2xl font-bold">{recons.length}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">Cash Settled</p><p className="text-2xl font-bold">₹{totalCashSettled.toLocaleString('en-IN')}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">Digital (UPI+Card)</p><p className="text-2xl font-bold">₹{totalDigital.toLocaleString('en-IN')}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">Net Variance</p><p className={cn("text-2xl font-bold", netVariance < 0 ? "text-destructive" : netVariance > 0 ? "text-warning" : "text-success")}>₹{netVariance.toLocaleString('en-IN')}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">Safe Drops</p><p className="text-2xl font-bold">₹{totalSafeDrop.toLocaleString('en-IN')}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">Float Left (latest shift)</p><p className="text-2xl font-bold">₹{latestFloat.toLocaleString('en-IN')}</p></CardContent></Card>
       </div>
+      {!loadingShifts && recons.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Cash Drawer Handover — by cashier</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="rounded-lg border border-border overflow-x-auto">
+              <table className="w-full text-xs" data-testid="cashier-handover-table">
+                <thead className="bg-muted/50">
+                  <tr>
+                    {['Cashier', 'Shifts', 'Cash Counted', 'Safe Drop', 'Float Handed Over', 'Over / Short'].map(h => (
+                      <th key={h} className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {cashierSummary.map(c => (
+                    <tr key={c.cashierId || 'unknown'} className="border-t border-border">
+                      <td className="px-3 py-2 font-semibold whitespace-nowrap">{c.cashierName}</td>
+                      <td className="px-3 py-2">{c.shifts}{c.shortShifts > 0 && <span className="ml-1 text-destructive">({c.shortShifts} short)</span>}</td>
+                      <td className="px-3 py-2">₹{c.cashCounted.toLocaleString('en-IN')}</td>
+                      <td className="px-3 py-2">₹{c.safeDrop.toLocaleString('en-IN')}</td>
+                      <td className="px-3 py-2">₹{c.floatHandedOver.toLocaleString('en-IN')}</td>
+                      <td className="px-3 py-2">
+                        <span className={cn("font-bold", c.variance < 0 ? "text-destructive" : c.variance > 0 ? "text-warning" : "text-success")}>
+                          ₹{c.variance.toLocaleString('en-IN')}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {floatGaps.length > 0 ? (
+              <p className="text-xs text-destructive font-medium">
+                {floatGaps.length} shift{floatGaps.length > 1 ? 's' : ''} opened with a different amount than the float the previous cashier left. See the Float column below.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">Each shift in this period opened with the float the previous cashier left, where a float was recorded.</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
       {loadingShifts ? (
         <div className="py-8 text-center text-sm text-muted-foreground">Loading shifts...</div>
       ) : recons.length === 0 ? (
@@ -298,7 +371,7 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
           <table className="w-full text-xs">
             <thead className="bg-muted/50">
               <tr>
-                {['Date / Shift', 'Duration', 'Cash Sales', 'Expected', 'Actual', 'Variance', 'Total Sales', 'Bills'].map(h => (
+                {['Date / Shift', 'Cashier', 'Duration', 'Cash Sales', 'Expected', 'Actual', 'Variance', 'Safe Drop', 'Float', 'Handed To', 'Total Sales', 'Bills'].map(h => (
                   <th key={h} className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -312,6 +385,7 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
                       <p className="font-semibold">{r.shift_name || 'General Shift'}</p>
                       <p className="text-muted-foreground">{format(new Date(r.opened_at), 'dd MMM, hh:mm a')}</p>
                     </td>
+                    <td className="px-3 py-2 whitespace-nowrap">{cashierOf(r)}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{dur != null ? `${dur} min` : '—'}</td>
                     <td className="px-3 py-2">₹{(r.cash_sales || 0).toLocaleString('en-IN')}</td>
                     <td className="px-3 py-2">₹{(r.expected_cash || 0).toLocaleString('en-IN')}</td>
@@ -321,6 +395,16 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
                         ₹{(r.variance || 0).toLocaleString('en-IN')}
                       </span>
                     </td>
+                    <td className="px-3 py-2">{r.safe_drop != null ? `₹${Number(r.safe_drop).toLocaleString('en-IN')}` : '—'}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {r.handover_float != null ? `₹${Number(r.handover_float).toLocaleString('en-IN')}` : '—'}
+                      {floatGapByShift.has(r.id) && (
+                        <p className="text-destructive font-medium">
+                          Opened ₹{floatGapByShift.get(r.id)!.openingCash.toLocaleString('en-IN')}, previous float ₹{floatGapByShift.get(r.id)!.expectedFloat.toLocaleString('en-IN')}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap">{r.handover_staff || '—'}</td>
                     <td className="px-3 py-2">₹{(r.total_sales || 0).toLocaleString('en-IN')}</td>
                     <td className="px-3 py-2">{r.total_bills}</td>
                   </tr>
