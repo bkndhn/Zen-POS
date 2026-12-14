@@ -45,6 +45,7 @@ export const ZReportDialog: React.FC<ZReportDialogProps> = ({ open, onOpenChange
     branchName: string;
     shift?: any;
     cashPaidOut: number;
+    midShiftDrops: number;
   } | null>(null);
 
   useEffect(() => {
@@ -108,6 +109,13 @@ export const ZReportDialog: React.FC<ZReportDialogProps> = ({ open, onOpenChange
         .filter((e: any) => !e.payment_mode || String(e.payment_mode).toLowerCase() === 'cash')
         .reduce((s: number, e: any) => s + (Number(e.amount) || 0), 0);
 
+      // Cash already moved to the safe during this shift is no longer in the drawer
+      let midShiftDrops = 0;
+      if (shiftData?.id) {
+        const { data: dropRows } = await (supabase as any).from('shift_safe_drops').select('amount').eq('shift_id', shiftData.id);
+        midShiftDrops = (dropRows || []).reduce((s: number, d: any) => s + (Number(d.amount) || 0), 0);
+      }
+
       setReportData({
         date: format(new Date(), 'dd-MM-yyyy hh:mm a'),
         totalAmount: total,
@@ -116,6 +124,7 @@ export const ZReportDialog: React.FC<ZReportDialogProps> = ({ open, onOpenChange
         branchName: bName,
         shift: shiftData,
         cashPaidOut,
+        midShiftDrops,
       });
     } catch (error: any) {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
@@ -166,6 +175,7 @@ export const ZReportDialog: React.FC<ZReportDialogProps> = ({ open, onOpenChange
         cashSales: reportData.paymentTotals['cash'] || 0,
         paidIn: Number(adjustments) || 0,
         cashPaidOut: reportData.cashPaidOut,
+        safeDrops: reportData.midShiftDrops,
       })
     : 0;
 
@@ -182,7 +192,7 @@ export const ZReportDialog: React.FC<ZReportDialogProps> = ({ open, onOpenChange
         const branchId = operatingBranchId || profile?.id;
         const openingCash = Number(reportData.shift.opening_cash) || 0;
         const cashSales = reportData.paymentTotals['cash'] || 0;
-        const adjustmentValue = (Number(adjustments) || 0) - reportData.cashPaidOut;
+        const adjustmentValue = (Number(adjustments) || 0) - reportData.cashPaidOut - reportData.midShiftDrops;
         const expectedCash = expectedForShift;
         const actualCash = countedCash;
         const notesText = [countNotes, reconNotes].filter(Boolean).join(' · ');
@@ -322,7 +332,7 @@ export const ZReportDialog: React.FC<ZReportDialogProps> = ({ open, onOpenChange
             <div>Total Bills: ${reportData.totalBills}</div>
             <div class="line"></div>
             ${reportData.shift ? `<div class="row"><span>Opening Cash</span><span>Rs ${Number(reportData.shift.opening_cash).toFixed(2)}</span></div>` : ''}
-            ${cashSummary ? `<div class="row"><span>Cash Expenses</span><span>Rs ${reportData.cashPaidOut.toFixed(2)}</span></div><div class="row"><span>Expected Cash</span><span>Rs ${cashSummary.expectedCash.toFixed(2)}</span></div><div class="row"><span>Counted Cash</span><span>Rs ${cashSummary.actualCash.toFixed(2)}</span></div><div class="row bold"><span>Variance</span><span>Rs ${cashSummary.variance.toFixed(2)}</span></div><div class="line"></div>` : ''}
+            ${cashSummary ? `<div class="row"><span>Cash Expenses</span><span>Rs ${reportData.cashPaidOut.toFixed(2)}</span></div><div class="row"><span>Mid-shift Safe Drops</span><span>Rs ${reportData.midShiftDrops.toFixed(2)}</span></div><div class="row"><span>Expected Cash</span><span>Rs ${cashSummary.expectedCash.toFixed(2)}</span></div><div class="row"><span>Counted Cash</span><span>Rs ${cashSummary.actualCash.toFixed(2)}</span></div><div class="row bold"><span>Variance</span><span>Rs ${cashSummary.variance.toFixed(2)}</span></div><div class="line"></div>` : ''}
             <div class="row bold"><span>Total Sales</span><span>Rs ${reportData.totalAmount.toFixed(2)}</span></div>
             ${paymentRowsHTML}
             <div class="line"></div>
@@ -415,6 +425,11 @@ export const ZReportDialog: React.FC<ZReportDialogProps> = ({ open, onOpenChange
             {reportData.cashPaidOut > 0 && (
               <div className="flex justify-between text-xs text-muted-foreground">
                 <span>Cash expenses paid from drawer</span><span>−₹{reportData.cashPaidOut.toFixed(2)}</span>
+              </div>
+            )}
+            {reportData.midShiftDrops > 0 && (
+              <div className="flex justify-between text-xs text-muted-foreground">
+                <span>Safe drops already taken this shift</span><span>−₹{reportData.midShiftDrops.toFixed(2)}</span>
               </div>
             )}
             <Label className="text-xs text-muted-foreground uppercase">Cash added to drawer (paid-in, optional)</Label>

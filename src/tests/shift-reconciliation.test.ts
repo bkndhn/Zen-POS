@@ -24,3 +24,11 @@ describe('shift reconciliation', () => {
     expect(netProfit({ sales: 10000, foodCost: 3000, expenses: 1500 })).toEqual({ gross: 7000, net: 5500, netMarginPct: 55 });
   });
 });
+
+describe('mid-shift safe drops', () => {
+  it('reduces expected drawer cash so a drop is not counted as a shortage', () => {
+    const expected = expectedDrawerCash({ openingCash: 2000, cashSales: 8000, cashPaidOut: 500, safeDrops: 5000 });
+    expect(expected).toBe(4500);
+    expect(cashVariance(4500, expected)).toBe(0);
+  });
+});

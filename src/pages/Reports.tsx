@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import RemoteOrderStatusBoard from '@/components/reports/RemoteOrderStatusBoard';
 import WaiterPerformance from '@/components/reports/WaiterPerformance';
 import CashRegisterLive from '@/components/reports/CashRegisterLive';
-import { summarizeCashierHandovers, floatCarryOverGaps } from '@/utils/cashierHandover';
+import { summarizeCashierHandovers, floatCarryOverGaps, providerConfirmedByShift } from '@/utils/cashierHandover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -58,7 +58,14 @@ interface ShiftRecon {
   handover_staff?: string;
   closed_by?: string;
   branch_id?: string | null;
+  shift_id?: string | null;
+  mid_shift_safe_drops?: number;
+  float_accepted_by?: string | null;
+  float_accepted_at?: string | null;
+  float_accepted_amount?: number | null;
 }
+
+interface SafeDropRow { id: string; shift_id: string; amount: number; taken_by: string; note: string | null; created_at: string; recorded_by: string | null }
 
 import { PinLockGuard } from '@/components/PinLockGuard';
 import { ZReportDialog } from '@/components/ZReportDialog';
@@ -202,7 +209,31 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
           .order('opened_at', { ascending: false });
         if (operatingBranchId) query = (query as any).eq('branch_id', operatingBranchId);
         const { data } = await query;
-        setRecons((data || []) as ShiftRecon[]);
+        const rows = (data || []) as ShiftRecon[];
+        setRecons(rows);
+        // Itemised mid-shift safe drops for these shifts
+        const shiftIds = rows.map(r => r.shift_id).filter(Boolean) as string[];
+        if (shiftIds.length) {
+          const { data: dropRows } = await (supabase as any)
+            .from('shift_safe_drops')
+            .select('id, shift_id, amount, taken_by, note, created_at, recorded_by')
+            .in('shift_id', shiftIds)
+            .order('created_at', { ascending: true });
+          setSafeDrops((dropRows || []) as SafeDropRow[]);
+        } else {
+          setSafeDrops([]);
+        }
+        // Payments the payment provider itself confirmed in this period
+        let payQuery = (supabase as any)
+          .from('payment_transactions')
+          .select('amount, paid_at, branch_id')
+          .eq('admin_id', adminId)
+          .eq('purpose', 'order')
+          .eq('status', 'paid')
+          .gte('paid_at', start);
+        if (operatingBranchId) payQuery = payQuery.eq('branch_id', operatingBranchId);
+        const { data: payRows } = await payQuery;
+        setProviderPayments(payRows || []);
       } catch { /* silent */ } finally { setLoadingShifts(false); }
     };
     fetchShifts();
@@ -210,9 +241,14 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
 
   // Cashier names for the handover view (same-shop staff only, by access rules).
   const [cashierNames, setCashierNames] = React.useState<Record<string, string>>({});
+  const [safeDrops, setSafeDrops] = React.useState<SafeDropRow[]>([]);
+  const [providerPayments, setProviderPayments] = React.useState<any[]>([]);
   const cashierIdsKey = React.useMemo(
-    () => [...new Set(recons.map(r => r.closed_by).filter(Boolean) as string[])].sort().join(','),
-    [recons],
+    () => [...new Set([
+      ...recons.flatMap(r => [r.closed_by, r.float_accepted_by]),
+      ...safeDrops.map(d => d.recorded_by),
+    ].filter(Boolean) as string[])].sort().join(','),
+    [recons, safeDrops],
   );
   React.useEffect(() => {
     if (!cashierIdsKey) { setCashierNames({}); return; }
@@ -229,7 +265,17 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
   const cashierSummary = React.useMemo(() => summarizeCashierHandovers(recons, cashierNames), [recons, cashierNames]);
   const floatGaps = React.useMemo(() => floatCarryOverGaps(recons), [recons]);
   const floatGapByShift = React.useMemo(() => new Map(floatGaps.map(g => [g.shiftId, g])), [floatGaps]);
-  const totalSafeDrop = recons.reduce((s, r) => s + (Number(r.safe_drop) || 0), 0);
+  const totalSafeDrop = recons.reduce((s, r) => s + (Number(r.safe_drop) || 0) + (Number(r.mid_shift_safe_drops) || 0), 0);
+  const dropsByShift = React.useMemo(() => {
+    const map = new Map<string, SafeDropRow[]>();
+    safeDrops.forEach(d => map.set(d.shift_id, [...(map.get(d.shift_id) || []), d]));
+    return map;
+  }, [safeDrops]);
+  const providerByShift = React.useMemo(() => providerConfirmedByShift(recons, providerPayments), [recons, providerPayments]);
+  const hasProviderPayments = Object.keys(providerByShift).length > 0;
+  const recordedUpi = (r: ShiftRecon) => Number((r.payment_breakdown || {})['upi'] || 0);
+  const dropsText = (r: ShiftRecon) => (dropsByShift.get(r.shift_id || '') || [])
+    .map(d => `${format(new Date(d.created_at), 'HH:mm')} Rs ${d.amount} taken by ${d.taken_by}`).join(' | ');
   const latestFloat = recons.length ? Number(recons[0].handover_float) || 0 : 0;
   const cashierOf = (r: ShiftRecon) => (r.closed_by && cashierNames[r.closed_by]) || '—';
 
@@ -241,7 +287,7 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
   const netVariance = recons.reduce((s, r) => s + (r.variance || 0), 0);
 
   const exportCSV = () => {
-    const headers = ['Date', 'Shift Name', 'Cashier', 'Duration (min)', 'Opening Cash', 'Cash Sales', 'Expected Cash', 'Actual Cash', 'Variance', 'Total Sales', 'Bills', 'Safe Drop', 'Handover Float', 'Handover To', 'Notes'];
+    const headers = ['Date', 'Shift Name', 'Cashier', 'Duration (min)', 'Opening Cash', 'Cash Sales', 'Expected Cash', 'Actual Cash', 'Variance', 'Total Sales', 'Bills', 'Safe Drop', 'Handover Float', 'Handover To', 'Notes', 'Mid-shift Safe Drops', 'Mid-shift Drop Details', 'Float Confirmed By', 'Float Confirmed At', 'Float Confirmed Amount', 'UPI Recorded', 'UPI Confirmed By Provider'];
     const rows = recons.map(r => {
       const dur = r.closed_at && r.opened_at ? Math.round((new Date(r.closed_at).getTime() - new Date(r.opened_at).getTime()) / 60000) : '';
       return [
@@ -260,6 +306,13 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
         r.handover_float ?? '',
         r.handover_staff || '',
         r.notes || '',
+        r.mid_shift_safe_drops ?? 0,
+        dropsText(r),
+        (r.float_accepted_by && cashierNames[r.float_accepted_by]) || '',
+        r.float_accepted_at ? format(new Date(r.float_accepted_at), 'dd-MM-yyyy HH:mm') : '',
+        r.float_accepted_amount ?? '',
+        recordedUpi(r),
+        providerByShift[r.id] ?? 0,
       ].map(v => {
         // Neutralise spreadsheet formulas in free-text cells (shift name, staff, notes)
         let s = String(v ?? '');
@@ -371,7 +424,7 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
           <table className="w-full text-xs">
             <thead className="bg-muted/50">
               <tr>
-                {['Date / Shift', 'Cashier', 'Duration', 'Cash Sales', 'Expected', 'Actual', 'Variance', 'Safe Drop', 'Float', 'Handed To', 'Total Sales', 'Bills'].map(h => (
+                {['Date / Shift', 'Cashier', 'Duration', 'Cash Sales', 'Expected', 'Actual', 'Variance', 'Safe Drop', 'Float', 'Float Confirmed By', ...(hasProviderPayments ? ['UPI vs Provider'] : []), 'Total Sales', 'Bills'].map(h => (
                   <th key={h} className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -395,7 +448,15 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
                         ₹{(r.variance || 0).toLocaleString('en-IN')}
                       </span>
                     </td>
-                    <td className="px-3 py-2">{r.safe_drop != null ? `₹${Number(r.safe_drop).toLocaleString('en-IN')}` : '—'}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {r.safe_drop != null ? `₹${Number(r.safe_drop).toLocaleString('en-IN')}` : '—'}
+                      {(dropsByShift.get(r.shift_id || '') || []).map(d => (
+                        <p key={d.id} className="text-muted-foreground" data-testid="mid-shift-drop">
+                          Mid-shift ₹{Number(d.amount).toLocaleString('en-IN')} · {format(new Date(d.created_at), 'hh:mm a')} · taken by {d.taken_by}
+                          {d.recorded_by && cashierNames[d.recorded_by] ? ` · entered by ${cashierNames[d.recorded_by]}` : ''}
+                        </p>
+                      ))}
+                    </td>
                     <td className="px-3 py-2 whitespace-nowrap">
                       {r.handover_float != null ? `₹${Number(r.handover_float).toLocaleString('en-IN')}` : '—'}
                       {floatGapByShift.has(r.id) && (
@@ -404,7 +465,26 @@ function ShiftsTabContent({ adminId, operatingBranchId }: { adminId: string | un
                         </p>
                       )}
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap">{r.handover_staff || '—'}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {r.float_accepted_by ? (
+                        <>
+                          <p className="font-semibold">{cashierNames[r.float_accepted_by] || 'Staff login'}</p>
+                          <p className={cn(Number(r.float_accepted_amount) !== Number(r.handover_float ?? r.float_accepted_amount) ? "text-destructive font-medium" : "text-muted-foreground")}>
+                            ₹{Number(r.float_accepted_amount || 0).toLocaleString('en-IN')}{r.float_accepted_at ? ` · ${format(new Date(r.float_accepted_at), 'dd MMM, hh:mm a')}` : ''}
+                          </p>
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">Not confirmed yet{r.handover_staff ? ` (for ${r.handover_staff})` : ''}</span>
+                      )}
+                    </td>
+                    {hasProviderPayments && (
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <p>Recorded ₹{recordedUpi(r).toLocaleString('en-IN')}</p>
+                        <p className={cn(recordedUpi(r) > (providerByShift[r.id] || 0) ? "text-warning font-medium" : "text-muted-foreground")}>
+                          Provider ₹{(providerByShift[r.id] || 0).toLocaleString('en-IN')}
+                        </p>
+                      </td>
+                    )}
                     <td className="px-3 py-2">₹{(r.total_sales || 0).toLocaleString('en-IN')}</td>
                     <td className="px-3 py-2">{r.total_bills}</td>
                   </tr>

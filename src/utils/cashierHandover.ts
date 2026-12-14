@@ -11,6 +11,8 @@ export interface HandoverShift {
   actual_cash?: number | null;
   variance?: number | null;
   safe_drop?: number | null;
+  /** Cash moved to the safe during the shift, before the closing count. */
+  mid_shift_safe_drops?: number | null;
   handover_float?: number | null;
   handover_staff?: string | null;
 }
@@ -20,7 +22,9 @@ export interface CashierHandoverSummary {
   cashierName: string;
   shifts: number;
   cashCounted: number;
+  /** Closing safe drop plus drops made during the shift. */
   safeDrop: number;
+  midShiftDrops: number;
   floatHandedOver: number;
   /** Sum of over/short across the cashier's shifts (negative = short). */
   variance: number;
@@ -56,13 +60,14 @@ export function summarizeCashierHandovers(
       row = {
         cashierId: s.closed_by || null,
         cashierName: (s.closed_by && names[s.closed_by]) || UNKNOWN_CASHIER,
-        shifts: 0, cashCounted: 0, safeDrop: 0, floatHandedOver: 0, variance: 0, shortShifts: 0,
+        shifts: 0, cashCounted: 0, safeDrop: 0, midShiftDrops: 0, floatHandedOver: 0, variance: 0, shortShifts: 0,
       };
       byCashier.set(key, row);
     }
     row.shifts += 1;
     row.cashCounted = round2(row.cashCounted + num(s.actual_cash));
-    row.safeDrop = round2(row.safeDrop + num(s.safe_drop));
+    row.safeDrop = round2(row.safeDrop + num(s.safe_drop) + num(s.mid_shift_safe_drops));
+    row.midShiftDrops = round2(row.midShiftDrops + num(s.mid_shift_safe_drops));
     row.floatHandedOver = round2(row.floatHandedOver + num(s.handover_float));
     row.variance = round2(row.variance + num(s.variance));
     if (num(s.variance) < 0) row.shortShifts += 1;
@@ -95,4 +100,28 @@ export function floatCarryOverGaps(shifts: HandoverShift[]): FloatGap[] {
     }
   }
   return gaps;
+}
+
+export interface ProviderPayment {
+  amount?: number | null;
+  paid_at?: string | null;
+  branch_id?: string | null;
+}
+
+/**
+ * Payments the payment provider confirmed while each shift was open, per shift id.
+ * A payment with no branch counts for whichever shift was open at that time.
+ */
+export function providerConfirmedByShift(shifts: HandoverShift[], payments: ProviderPayment[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const p of payments) {
+    if (!p.paid_at) continue;
+    const t = new Date(p.paid_at).getTime();
+    const s = shifts.find(sh =>
+      sh.opened_at && sh.closed_at &&
+      t >= new Date(sh.opened_at).getTime() && t <= new Date(sh.closed_at).getTime() &&
+      (!p.branch_id || !sh.branch_id || p.branch_id === sh.branch_id));
+    if (s) out[s.id] = round2((out[s.id] || 0) + num(p.amount));
+  }
+  return out;
 }

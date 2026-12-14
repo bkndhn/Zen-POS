@@ -44,6 +44,7 @@ import { AllBranchesReadOnlyBanner } from '@/components/AllBranchesReadOnlyBanne
 import { useBranch } from '@/contexts/BranchContext';
 import { cn } from '@/lib/utils';
 import { ZReportDialog } from '@/components/ZReportDialog';
+import { SafeDropDialog } from '@/components/SafeDropDialog';
 import VoiceBillingButton, { VoiceIntent } from '@/components/VoiceBillingButton';
 import { getStationMap } from '@/utils/stationPrinters';
 import { getKOTStatusBadgeInfo } from '@/utils/seatUtils';
@@ -551,6 +552,7 @@ const Billing = () => {
   const [shiftName, setShiftName] = useState('');
   const [activeShift, setActiveShift] = useState<any>(null);
   const [zReportOpen, setZReportOpen] = useState(false);
+  const [safeDropOpen, setSafeDropOpen] = useState(false);
   const [lastShiftHandover, setLastShiftHandover] = useState<{ amount: number } | null>(null);
 
   // Happy Hour state
@@ -709,16 +711,32 @@ const Billing = () => {
     setOpeningShiftLoading(true);
     try {
       const branchId = operatingBranchId || profile?.id;
-      const { error } = await supabase.from('shifts').insert({
+      const { data: opened, error } = await supabase.from('shifts').insert({
         admin_id: adminId,
         branch_id: branchId,
         user_id: profile?.id,
         opening_cash: Number(openingCash),
         status: 'open',
         shift_name: shiftName || 'General Shift',
-      } as any);
+      } as any).select('id, status, opened_at, opening_cash, shift_name').maybeSingle();
       if (error) throw error;
-      toast({ title: 'Shift Started', description: 'Your shift has been opened successfully.' });
+      let floatConfirmed = false;
+      if (opened?.id) {
+        setActiveShift(opened);
+        // The signed-in cashier accepts the previous cashier's float under their own login.
+        try {
+          const { data: accepted } = await (supabase.rpc as any)('confirm_shift_float', { p_shift_id: opened.id });
+          floatConfirmed = (accepted as any)?.accepted === true;
+        } catch (confirmErr) {
+          console.warn('Float confirmation failed:', confirmErr);
+        }
+      }
+      toast({
+        title: 'Shift Started',
+        description: floatConfirmed
+          ? `Opening cash ₹${Number(openingCash).toLocaleString('en-IN')} confirmed under your login.`
+          : 'Your shift has been opened successfully.',
+      });
       setShowShiftModal(false);
     } catch (error: any) {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
@@ -4999,13 +5017,22 @@ const Billing = () => {
         <span className="text-muted-foreground">· {new Date(activeShift.opened_at).toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'})}</span>
         <button
           type="button"
-          onClick={() => setZReportOpen(true)}
+          onClick={() => setSafeDropOpen(true)}
           className="ml-1 text-xs font-bold text-primary hover:underline"
+        >Safe drop</button>
+        <span className="text-muted-foreground">·</span>
+        <button
+          type="button"
+          onClick={() => setZReportOpen(true)}
+          className="text-xs font-bold text-primary hover:underline"
         >Close & Handover</button>
       </div>
     )}
 
     {zReportOpen && <ZReportDialog open={zReportOpen} onOpenChange={setZReportOpen} />}
+    {safeDropOpen && activeShift && (
+      <SafeDropDialog open={safeDropOpen} onOpenChange={setSafeDropOpen} shiftId={activeShift.id} shiftName={(activeShift as any).shift_name} />
+    )}
 
     {/* Customer Pole Display pairing dialog */}
     <Dialog open={poleDialogOpen} onOpenChange={setPoleDialogOpen}>
@@ -5089,6 +5116,9 @@ const Billing = () => {
             value={openingCash}
             onChange={(e) => setOpeningCash(e.target.value)}
           />
+          <p className="text-xs text-muted-foreground">
+            Count the drawer before you start. Starting the shift records this amount as received by {profile?.name || 'you'} on this login.
+          </p>
           <Button className="w-full" onClick={handleOpenShift} disabled={openingShiftLoading}>
             {openingShiftLoading ? 'Starting…' : 'Start Shift'}
           </Button>

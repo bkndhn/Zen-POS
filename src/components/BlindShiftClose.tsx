@@ -89,8 +89,8 @@ export const BlindShiftClose: React.FC<Props> = ({ open, onOpenChange, expectedC
                 <span className="text-sm font-bold text-primary">₹{Math.max(0, actual - safeDrop).toLocaleString('en-IN')}</span>
               </div>
               <div className="flex items-center gap-2">
-                <label className="text-xs w-36 shrink-0">Handover To (Name)</label>
-                <Input placeholder="Incoming cashier name" value={handoverStaff} onChange={e => setHandoverStaff(e.target.value)} className="h-8 text-sm" />
+                <label className="text-xs w-36 shrink-0">Handover To (note)</label>
+                <Input placeholder="Optional — next cashier confirms on login" value={handoverStaff} onChange={e => setHandoverStaff(e.target.value)} className="h-8 text-sm" />
               </div>
             </div>
             {onPrintBlind && (

@@ -21,9 +21,9 @@ export function denominationTotal(counts: DenominationCounts): number {
   );
 }
 
-/** Expected drawer cash = opening float + cash sales + paid-in − cash paid out (expenses). */
-export function expectedDrawerCash(p: { openingCash: number; cashSales: number; paidIn?: number; cashPaidOut?: number }): number {
-  return round2((p.openingCash || 0) + (p.cashSales || 0) + (p.paidIn || 0) - (p.cashPaidOut || 0));
+/** Expected drawer cash = opening float + cash sales + paid-in − cash paid out (expenses) − mid-shift safe drops. */
+export function expectedDrawerCash(p: { openingCash: number; cashSales: number; paidIn?: number; cashPaidOut?: number; safeDrops?: number }): number {
+  return round2((p.openingCash || 0) + (p.cashSales || 0) + (p.paidIn || 0) - (p.cashPaidOut || 0) - (p.safeDrops || 0));
 }
 
 export function cashVariance(actual: number, expected: number): number {
