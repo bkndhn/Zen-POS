@@ -7394,9 +7394,13 @@ export type Database = {
           closed_by: string | null
           created_at: string
           expected_cash: number
+          float_accepted_amount: number | null
+          float_accepted_at: string | null
+          float_accepted_by: string | null
           handover_float: number | null
           handover_staff: string | null
           id: string
+          mid_shift_safe_drops: number
           notes: string | null
           opened_at: string | null
           opening_cash: number
@@ -7419,9 +7423,13 @@ export type Database = {
           closed_by?: string | null
           created_at?: string
           expected_cash?: number
+          float_accepted_amount?: number | null
+          float_accepted_at?: string | null
+          float_accepted_by?: string | null
           handover_float?: number | null
           handover_staff?: string | null
           id?: string
+          mid_shift_safe_drops?: number
           notes?: string | null
           opened_at?: string | null
           opening_cash?: number
@@ -7443,9 +7451,13 @@ export type Database = {
           closed_by?: string | null
           created_at?: string
           expected_cash?: number
+          float_accepted_amount?: number | null
+          float_accepted_at?: string | null
+          float_accepted_by?: string | null
           handover_float?: number | null
           handover_staff?: string | null
           id?: string
+          mid_shift_safe_drops?: number
           notes?: string | null
           opened_at?: string | null
           opening_cash?: number
@@ -7467,6 +7479,51 @@ export type Database = {
           },
           {
             foreignKeyName: "shift_reconciliations_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shift_safe_drops: {
+        Row: {
+          admin_id: string
+          amount: number
+          branch_id: string | null
+          created_at: string
+          id: string
+          note: string | null
+          recorded_by: string | null
+          shift_id: string
+          taken_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id: string
+          amount: number
+          branch_id?: string | null
+          created_at?: string
+          id?: string
+          note?: string | null
+          recorded_by?: string | null
+          shift_id: string
+          taken_by: string
+        }
+        Update: {
+          admin_id?: string
+          amount?: number
+          branch_id?: string | null
+          created_at?: string
+          id?: string
+          note?: string | null
+          recorded_by?: string | null
+          shift_id?: string
+          taken_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shift_safe_drops_shift_id_fkey"
             columns: ["shift_id"]
             isOneToOne: false
             referencedRelation: "shifts"
@@ -9037,6 +9094,7 @@ export type Database = {
         Args: { p_action: string; p_identifier: string }
         Returns: undefined
       }
+      confirm_shift_float: { Args: { p_shift_id: string }; Returns: Json }
       copy_items_to_branch: {
         Args: {
           p_item_ids?: string[]
@@ -9708,6 +9766,15 @@ export type Database = {
       raise_admin_storage_alerts: {
         Args: { p_admin_id: string }
         Returns: number
+      }
+      record_safe_drop: {
+        Args: {
+          p_amount: number
+          p_note?: string
+          p_shift_id: string
+          p_taken_by: string
+        }
+        Returns: string
       }
       register_device_token: {
         Args: { p_platform?: string; p_token: string; p_user_agent?: string }
