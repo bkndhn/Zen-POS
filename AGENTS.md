@@ -29,3 +29,4 @@
 - Operational bill screens use order-only RPCs backed by private checked helpers and bill_order_events, never raw sales reads; this preserves kitchen/service updates without granting Reports access.
 - Sales reads require tenant/branch ownership plus Reports permission and PIN unlock, except a permitted cashier’s own receipts; shift closing uses a checked current-shift aggregate rather than peer transaction rows.
 - Cashier handover reporting derives per-cashier safe drop, float and float carry-over gaps from shift_reconciliations in src/utils/cashierHandover.ts, never from sales rows, so the Shifts report adds no new sales read path.
+- Safe drops are written only through record_safe_drop and float acceptance only through confirm_shift_float; the closing record's mid-shift total and acceptance fields are set by trigger, never by the device, so a cashier cannot hide or forge drawer movements.

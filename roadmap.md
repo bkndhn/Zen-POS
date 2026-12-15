@@ -106,3 +106,11 @@
 - [ ] Publish and refresh counter/kitchen tablets (publish from this chat; each tablet must be closed and reopened by staff)
 - [ ] Real two-seat QR order, kitchen ticket print and handover slip vs Reports (blocked: needs a signed-in shop session and the physical printer)
 
+
+## Cash drawer control
+- [x] Mid-shift safe drops with time, who took the cash and who recorded it; deducted from expected closing cash and listed in Reports → Shifts
+- [x] Incoming cashier accepts the opening float under their own login when starting a shift; shown in Reports → Shifts
+- [x] Owner phone alert when a shift closes short or over beyond the amount set in Settings → Security alerts
+- [x] 14 rollback-only database checks (scripts/cash-drawer-regressions.sql) and 243 app tests passed
+- [ ] Signed-in drawer walk-through on a counter device (blocked: no signed-in shop session available here)
+- [ ] Automatic UPI confirmation through a payment provider (blocked: needs the owner's Razorpay/PhonePe merchant keys)
