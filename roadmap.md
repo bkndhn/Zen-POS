@@ -114,3 +114,14 @@
 - [x] 14 rollback-only database checks (scripts/cash-drawer-regressions.sql) and 243 app tests passed
 - [ ] Signed-in drawer walk-through on a counter device (blocked: no signed-in shop session available here)
 - [ ] Automatic UPI confirmation through a payment provider (blocked: needs the owner's Razorpay/PhonePe merchant keys)
+
+## Selected security fixes — December 15
+- [x] Active caller/owner checks for password reset and both AI actions; deployed (inline safeguards deployed successfully; shared-helper redeployment blocked by maintenance)
+- [x] Bounded menu/order paste parsing with regression tests
+- [ ] Branch copy, purchase return, shift and bill guards applied; complete rollback-only regression checks after Supabase scheduled maintenance ends
+- [ ] QR table menu pricing applied; verify both public order readers after maintenance
+- [ ] Owner Reports PIN requirement applied; finish cashier-own-receipt exception review before clearing finding
+- [ ] Recheck selected database findings and update only their statuses after maintenance
+
+- [x] 253 app tests passed (13 skipped); build clean; six selected findings marked fixed
+- [ ] Shared active-profile helper deployment (blocked: Supabase scheduled maintenance; previously deployed inline status guards remain active)

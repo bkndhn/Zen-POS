@@ -1,3 +1,4 @@
+import { isActiveProfile } from "../_shared/activeProfile.ts";
 // Admin password reset edge function.
 // Callable by super_admin (target: any) or admin (target: sub-user under them).
 // Uses service role to update the target user's password.
@@ -41,11 +42,11 @@ Deno.serve(async (req) => {
       .eq("user_id", userData.user.id).maybeSingle();
     if (!caller) return json({ error: "Caller profile missing" }, 403);
     // Paused or removed accounts (or staff of a paused shop) cannot reset anyone's password
-    if ((caller.status ?? "active") !== "active") return json({ error: "Account is not active" }, 403);
+    if (!isActiveProfile(caller)) return json({ error: "Account is not active" }, 403);
     if (caller.admin_id) {
       const { data: owner } = await admin
         .from("profiles").select("status").eq("id", caller.admin_id).maybeSingle();
-      if (!owner || (owner.status ?? "active") !== "active") return json({ error: "Account is not active" }, 403);
+      if (!isActiveProfile(owner)) return json({ error: "Account is not active" }, 403);
     }
 
     const { data: target } = await admin

@@ -1,3 +1,4 @@
+import { isActiveProfile } from "../_shared/activeProfile.ts";
 // AI Image Matcher — matches food photos to menu items using
 // Gemini vision via Lovable AI Gateway. Enforces per-admin AI usage limits.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
@@ -36,11 +37,11 @@ Deno.serve(async (req) => {
   const { data: prof } = await svc.from('profiles').select('id, role, admin_id, status').eq('user_id', userId).maybeSingle();
   if (!prof) return json({ error: 'no_profile' }, 403);
   // Paused or removed accounts, and staff of a paused shop, cannot spend the shop's AI allowance
-  if ((prof.status ?? 'active') !== 'active') return json({ error: 'account_inactive', message: 'This account is not active.' }, 403);
+  if (!isActiveProfile(prof)) return json({ error: 'account_inactive', message: 'This account is not active.' }, 403);
   if (prof.role !== 'admin') {
     if (!prof.admin_id) return json({ error: 'no_profile' }, 403);
     const { data: owner } = await svc.from('profiles').select('status').eq('id', prof.admin_id).maybeSingle();
-    if (!owner || (owner.status ?? 'active') !== 'active') return json({ error: 'account_inactive', message: 'This account is not active.' }, 403);
+    if (!isActiveProfile(owner)) return json({ error: 'account_inactive', message: 'This account is not active.' }, 403);
   }
   const adminId = prof.role === 'admin' ? prof.id : prof.admin_id;
   if (!adminId) return json({ error: 'no_admin' }, 403);

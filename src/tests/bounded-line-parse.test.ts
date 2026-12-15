@@ -29,3 +29,15 @@ describe('pasted text parsing stays fast and correct', () => {
     expect(boundedLines('a\n'.repeat(50), 10)).toHaveLength(10);
   });
 });
+
+
+describe('order paste patterns receive only bounded normalized lines', () => {
+  it('rejects hostile quantity suffixes without slowing the register', () => {
+    const started = Date.now();
+    for (const line of boundedLines('Food' + ' '.repeat(50000) + 'x nope\nFood' + ' '.repeat(50000) + '- Qty: nope', 500, 160)) {
+      expect(line.match(/^(.+?)\s*[x*]\s*(\d+(?:\.\d+)?)$/i)).toBeNull();
+      expect(line.match(/^(.+?)\s*[-((]?\s*qty\s*(?::\s*)?(\d+(?:\.\d+)?)\s*\)?$/i)).toBeNull();
+    }
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+});

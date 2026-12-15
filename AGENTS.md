@@ -30,3 +30,7 @@
 - Sales reads require tenant/branch ownership plus Reports permission and PIN unlock, except a permitted cashier’s own receipts; shift closing uses a checked current-shift aggregate rather than peer transaction rows.
 - Cashier handover reporting derives per-cashier safe drop, float and float carry-over gaps from shift_reconciliations in src/utils/cashierHandover.ts, never from sales rows, so the Shifts report adds no new sales read path.
 - Safe drops are written only through record_safe_drop and float acceptance only through confirm_shift_float; the closing record's mid-shift total and acceptance fields are set by trigger, never by the device, so a cashier cannot hide or forge drawer movements.
+- Pasted menu/order text uses boundedLineParse before pattern matching to prevent malformed input from blocking the register.
+- Privileged password resets and AI menu/image actions require active caller and parent profiles; activeProfile is shared so revoked-account checks stay consistent.
+- Bill branch authorization runs on bills insertion so every bill-creation entry point is covered; branchless shops preserve their existing single-location workflow.
+- Public table-order insertion derives menu identity, price, quantity base and total from stored menu items; active tenant staff retain manual order pricing.
