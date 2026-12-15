@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { boundedLines, splitNameAndPrice } from '@/utils/boundedLineParse';
 import { requireOnline } from '@/utils/onlineGuard';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -84,7 +85,8 @@ function applyFix(r: Parsed, issue: string, opts: { hintCategory: string; defaul
 
 function parseTextLocally(rawText: string, hintCategory: string, defaultUnit: string): Parsed[] {
   if (!rawText || !rawText.trim()) return [];
-  const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  // Bounded, whitespace-collapsed lines: a malformed paste can never stall the page.
+  const lines = boundedLines(rawText);
   const results: Parsed[] = [];
   let currentCategory = hintCategory || 'General';
 
@@ -100,10 +102,10 @@ function parseTextLocally(rawText: string, hintCategory: string, defaultUnit: st
     }
 
     // Match item format: "Chicken Biryani 150", "Chicken Biryani - Rs. 150", "1. Paneer Tikka ₹ 180"
-    const match = line.match(/^(?:\d+[\.\)]\s*)?(.+?)\s*(?:[-:|\s₹Rs.]+)\s*(\d+(?:\.\d{1,2})?)\s*$/i);
+    const match = splitNameAndPrice(line);
     if (match) {
-      const name = match[1].replace(/^[-*\s]+/, '').trim();
-      const price = parseFloat(match[2]);
+      const name = match.name.replace(/^[-*\s]+/, '').trim();
+      const price = match.price;
       if (name.length >= 2 && !isNaN(price)) {
         results.push({
           id: results.length + 1,

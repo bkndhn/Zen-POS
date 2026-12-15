@@ -37,9 +37,16 @@ Deno.serve(async (req) => {
 
     // Load caller and target profiles
     const { data: caller } = await admin
-      .from("profiles").select("id, role, user_id, admin_id")
+      .from("profiles").select("id, role, user_id, admin_id, status")
       .eq("user_id", userData.user.id).maybeSingle();
     if (!caller) return json({ error: "Caller profile missing" }, 403);
+    // Paused or removed accounts (or staff of a paused shop) cannot reset anyone's password
+    if ((caller.status ?? "active") !== "active") return json({ error: "Account is not active" }, 403);
+    if (caller.admin_id) {
+      const { data: owner } = await admin
+        .from("profiles").select("status").eq("id", caller.admin_id).maybeSingle();
+      if (!owner || (owner.status ?? "active") !== "active") return json({ error: "Account is not active" }, 403);
+    }
 
     const { data: target } = await admin
       .from("profiles").select("id, role, user_id, admin_id")

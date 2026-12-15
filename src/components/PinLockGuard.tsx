@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { useBranch } from '@/contexts/BranchContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,7 @@ const LOCKOUT_MS = 60_000; // 1 minute lockout after max attempts
 
 export const PinLockGuard: React.FC<{ children: React.ReactNode; scope?: 'branch' | 'all' }> = ({ children, scope = 'branch' }) => {
   const { operatingBranchId: selectedBranchId } = useBranch();
+  const { adminProfileId } = useAuth();
   const operatingBranchId = scope === 'all' ? null : selectedBranchId;
   const branchKey = (base: string) => operatingBranchId ? `${base}_${operatingBranchId}` : base;
   
@@ -35,12 +37,24 @@ export const PinLockGuard: React.FC<{ children: React.ReactNode; scope?: 'branch
         } else {
           localStorage.removeItem(branchKey('hotel_pos_reports_pin'));
           setIsLocked(false);
+          // No PIN for this view: record that on the server so sales rows can be read here
+          // even when another branch of the shop has a PIN.
+          (supabase as any).rpc('verify_report_pin', { p_branch_id: operatingBranchId || null, p_pin: '' }).then(() => {}, () => {});
         }
       } catch { /* offline: keep current state */ }
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [operatingBranchId]);
+  // Sales rows are released by the server only after the PIN was entered on this login,
+  // so a fingerprint alone opens the screen only while that unlock is still valid.
+  const serverUnlocked = async (): Promise<boolean> => {
+    if (!adminProfileId) return false;
+    try {
+      const { data, error } = await (supabase as any).rpc('can_read_report_bills', { p_admin_id: adminProfileId, p_branch_id: operatingBranchId || null });
+      return !error && data === true;
+    } catch { return false; }
+  };
   const [pinInput, setPinInput] = useState('');
   const [attempts, setAttempts] = useState(0);
   const [lockedUntil, setLockedUntil] = useState(0);
@@ -57,7 +71,7 @@ export const PinLockGuard: React.FC<{ children: React.ReactNode; scope?: 'branch
         // Auto-prompt biometric on lock screen open
         authenticateWithBiometric().then(result => {
           if (!cancelled && result.authenticated) {
-            setIsLocked(false);
+            serverUnlocked().then(ok => { if (!cancelled && ok) setIsLocked(false); });
           }
         });
       }
@@ -68,7 +82,8 @@ export const PinLockGuard: React.FC<{ children: React.ReactNode; scope?: 'branch
   const handleBiometricUnlock = async () => {
     const result = await authenticateWithBiometric();
     if (result.authenticated) {
-      setIsLocked(false);
+      if (await serverUnlocked()) setIsLocked(false);
+      else toast({ title: 'Enter the PIN', description: 'Fingerprint works for 12 hours after the PIN is entered on this login.' });
     } else {
       toast({ title: 'Biometric failed', description: result.error || 'Try again or use PIN', variant: 'destructive' });
     }

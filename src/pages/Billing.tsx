@@ -1,4 +1,5 @@
 import { useBranchSettings } from "@/hooks/useBranchSettings";
+import { boundedLines } from '@/utils/boundedLineParse';
 import { useNearExpiryItems } from '@/hooks/useNearExpiryItems';
 import { buildItemTrie } from '@/utils/searchTrie';
 import { useMostSoldItems } from '@/hooks/useMostSoldItems';
@@ -906,7 +907,8 @@ const Billing = () => {
       setOrderChannel(channel);
 
       // Extract items
-      const lines = text.split('\n');
+      // Bounded, whitespace-collapsed lines: a malformed paste can never stall the register.
+      const lines = boundedLines(text, 500, 160);
       const parsedItems: Array<{ name: string; quantity: number }> = [];
 
       lines.forEach(line => {

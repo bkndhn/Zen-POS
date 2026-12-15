@@ -33,8 +33,15 @@ Deno.serve(async (req) => {
   if (claimErr || !claims?.claims?.sub) return json({ error: 'unauthorized' }, 401);
   const userId = claims.claims.sub as string;
 
-  const { data: prof } = await svc.from('profiles').select('id, role, admin_id').eq('user_id', userId).maybeSingle();
+  const { data: prof } = await svc.from('profiles').select('id, role, admin_id, status').eq('user_id', userId).maybeSingle();
   if (!prof) return json({ error: 'no_profile' }, 403);
+  // Paused or removed accounts, and staff of a paused shop, cannot spend the shop's AI allowance
+  if ((prof.status ?? 'active') !== 'active') return json({ error: 'account_inactive', message: 'This account is not active.' }, 403);
+  if (prof.role !== 'admin') {
+    if (!prof.admin_id) return json({ error: 'no_profile' }, 403);
+    const { data: owner } = await svc.from('profiles').select('status').eq('id', prof.admin_id).maybeSingle();
+    if (!owner || (owner.status ?? 'active') !== 'active') return json({ error: 'account_inactive', message: 'This account is not active.' }, 403);
+  }
   const adminId = prof.role === 'admin' ? prof.id : prof.admin_id;
   if (!adminId) return json({ error: 'no_admin' }, 403);
 
