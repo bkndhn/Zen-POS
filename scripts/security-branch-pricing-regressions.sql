@@ -57,8 +57,8 @@ BEGIN
 
   -- Customer online order: totals come from the menu
   PERFORM set_config('request.jwt.claims','{"role":"anon"}',true);
-  INSERT INTO public.remote_orders(admin_id,branch_id,device_id,customer_name,customer_phone,order_number,order_type,items,subtotal,total_amount,status,is_paid,payment_mode)
-   VALUES(staff.admin_id,b1,'sec-device','Sec Test','9000000001','SEC-1','pickup',jsonb_build_array(jsonb_build_object('id',it.id,'item_id',it.id,'name','x','price',1,'quantity',2*bv,'base_value',bv)),1,1,'pending',false,'pay_on_pickup')
+  INSERT INTO public.remote_orders(admin_id,branch_id,device_id,customer_name,customer_phone,order_number,order_type,items,subtotal,total_amount,status,is_paid,payment_mode,payment_reference)
+   VALUES(staff.admin_id,b1,'sec-device','Sec Test','9000000001','SEC-1','pickup',jsonb_build_array(jsonb_build_object('id',it.id,'item_id',it.id,'name','x','price',1,'quantity',2*bv,'base_value',bv)),1,1,'pending',false,'upi','SECTEST123')
    RETURNING items,total_amount INTO v_items,v_total;
   IF (v_items->0->>'price')::numeric<>it.price OR v_total<2*it.price THEN RAISE EXCEPTION 'Online order kept its own total: %',v_total; END IF; passed:=passed+1;
 
@@ -124,6 +124,7 @@ BEGIN
   IF public.has_branch_write_access(owner.id,b1) OR public.is_admin_or_super() THEN RAISE EXCEPTION 'Paused platform administrator kept write access'; END IF; passed:=passed+1;
   RESET ROLE;
 
+  IF passed<>22 THEN RAISE EXCEPTION 'Expected 22 checks, ran %',passed; END IF;
   RAISE EXCEPTION USING ERRCODE='ZX001',MESSAGE='rollback fixtures';
  EXCEPTION WHEN SQLSTATE 'ZX001' THEN RAISE NOTICE '% branch and pricing checks passed; all fixtures rolled back',passed;
  END;
