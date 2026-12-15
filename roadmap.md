@@ -118,10 +118,12 @@
 ## Selected security fixes — December 15
 - [x] Active caller/owner checks for password reset and both AI actions; deployed (inline safeguards deployed successfully; shared-helper redeployment blocked by maintenance)
 - [x] Bounded menu/order paste parsing with regression tests
-- [ ] Branch copy, purchase return, shift and bill guards applied; complete rollback-only regression checks after Supabase scheduled maintenance ends
-- [ ] QR table menu pricing applied; verify both public order readers after maintenance
-- [ ] Owner Reports PIN requirement applied; finish cashier-own-receipt exception review before clearing finding
-- [ ] Recheck selected database findings and update only their statuses after maintenance
+- [x] Branch copy, purchase return, shift and bill guards applied; complete rollback-only regression checks after Supabase scheduled maintenance ends
+- [x] QR table menu pricing applied; verify both public order readers after maintenance
+- [x] Owner Reports PIN requirement applied; finish cashier-own-receipt exception review before clearing finding
+- [x] Recheck selected database findings and update only their statuses after maintenance
 
 - [x] 253 app tests passed (13 skipped); build clean; six selected findings marked fixed
 - [ ] Shared active-profile helper deployment (blocked: Supabase scheduled maintenance; previously deployed inline status guards remain active)
+- [x] After maintenance: 23 rollback-only branch, pricing, purchase-return, report-PIN and paused-account checks passed (scripts/security-branch-pricing-regressions.sql)
+- [ ] Leaked-password protection (blocked: must be switched on by the owner in the Supabase dashboard, Auth settings)

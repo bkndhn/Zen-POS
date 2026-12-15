@@ -112,8 +112,13 @@ BEGIN
   IF public.can_read_report_bills(owner.id,b1) THEN RAISE EXCEPTION 'Owner read PIN-protected sales without the PIN'; END IF; passed:=passed+1;
   SELECT count(*) INTO n FROM public.bills WHERE admin_id=owner.id AND created_by<>owner.user_id;
   IF n<>0 THEN RAISE EXCEPTION 'Owner saw % staff bills without the PIN',n; END IF; passed:=passed+1;
-  IF public.verify_report_pin(NULL,'0000') THEN RAISE EXCEPTION 'Wrong PIN accepted'; END IF; passed:=passed+1;
-  IF NOT public.verify_report_pin(NULL,'4321') OR NOT public.can_read_report_bills(owner.id,b1) THEN RAISE EXCEPTION 'Correct PIN did not unlock sales for the owner'; END IF; passed:=passed+1;
+  ok:=public.verify_report_pin(NULL,'0000');
+  IF ok THEN RAISE EXCEPTION 'Wrong PIN accepted'; END IF; passed:=passed+1;
+  -- separate statements: the unlock must be visible to the next check
+  ok:=public.verify_report_pin(NULL,'4321');
+  IF NOT ok THEN RAISE EXCEPTION 'Correct PIN refused'; END IF;
+  ok:=public.can_read_report_bills(owner.id,NULL);
+  IF NOT ok THEN RAISE EXCEPTION 'Correct PIN did not unlock sales for the owner'; END IF; passed:=passed+1;
   RESET ROLE;
 
   -- Paused platform administrator loses write access
@@ -122,9 +127,11 @@ BEGIN
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',super.user_id,'role','authenticated')::text,true);
   SET LOCAL ROLE authenticated;
   IF public.has_branch_write_access(owner.id,b1) OR public.is_admin_or_super() THEN RAISE EXCEPTION 'Paused platform administrator kept write access'; END IF; passed:=passed+1;
+  ok:=false; BEGIN INSERT INTO public.additional_charges(name,admin_id,branch_id,amount,charge_type) VALUES('sec-test',owner.id,b1,5,'fixed'); EXCEPTION WHEN OTHERS THEN ok:=true; END;
+  IF NOT ok THEN RAISE EXCEPTION 'Paused platform administrator added a shop charge'; END IF; passed:=passed+1;
   RESET ROLE;
 
-  IF passed<>22 THEN RAISE EXCEPTION 'Expected 22 checks, ran %',passed; END IF;
+  IF passed<>23 THEN RAISE EXCEPTION 'Expected 23 checks, ran %',passed; END IF;
   RAISE EXCEPTION USING ERRCODE='ZX001',MESSAGE='rollback fixtures';
  EXCEPTION WHEN SQLSTATE 'ZX001' THEN RAISE NOTICE '% branch and pricing checks passed; all fixtures rolled back',passed;
  END;
