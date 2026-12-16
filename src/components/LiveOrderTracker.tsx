@@ -30,6 +30,8 @@ export const LiveOrderTracker: React.FC<LiveOrderTrackerProps> = ({ orderId, onC
   const [feedback, setFeedback] = useState('');
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const [payingOnline, setPayingOnline] = useState(false);
+  // Set when the shop has switched online gateway payment off, so the button is not offered again.
+  const [gatewayOff, setGatewayOff] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [showUpi, setShowUpi] = useState(false);
@@ -90,6 +92,7 @@ export const LiveOrderTracker: React.FC<LiveOrderTrackerProps> = ({ orderId, onC
         body: { order_id: orderId, device_id: deviceId },
       });
       if (error) throw error;
+      if ((data as any)?.gateway_off) setGatewayOff(true);
       if ((data as any)?.error) throw new Error((data as any).error);
       const url = (data as any)?.short_url || (data as any)?.redirect_url;
       if (!url) throw new Error('Payment link could not be created.');
@@ -310,10 +313,12 @@ export const LiveOrderTracker: React.FC<LiveOrderTrackerProps> = ({ orderId, onC
               <Badge className="w-full justify-center py-2 bg-emerald-600 hover:bg-emerald-600">{t('menu.paymentReceived') || 'Payment received'}</Badge>
             ) : !isCancelled && order.status !== 'completed' ? (
               <div className="flex flex-col gap-2">
-                <Button className="w-full h-11 gap-2 rounded-xl hover:opacity-90" onClick={handlePayOnline} disabled={payingOnline} style={{ backgroundColor: shopSettings?.menu_primary_color || '#ea580c', color: '#fff' }}>
-                  <CreditCard className="w-4 h-4" />
-                  {payingOnline ? 'Opening secure payment…' : `Pay ₹${order.total_amount?.toFixed(2)} Online`}
-                </Button>
+                {!gatewayOff && (
+                  <Button className="w-full h-11 gap-2 rounded-xl hover:opacity-90" onClick={handlePayOnline} disabled={payingOnline} style={{ backgroundColor: shopSettings?.menu_primary_color || '#ea580c', color: '#fff' }}>
+                    <CreditCard className="w-4 h-4" />
+                    {payingOnline ? 'Opening secure payment…' : `Pay ₹${order.total_amount?.toFixed(2)} Online`}
+                  </Button>
+                )}
                 {shopSettings?.upi_id && (
                   <Button 
                     variant="outline"

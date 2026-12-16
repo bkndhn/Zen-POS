@@ -127,3 +127,10 @@
 - [ ] Shared active-profile helper deployment (blocked: Supabase scheduled maintenance; previously deployed inline status guards remain active)
 - [x] After maintenance: 23 rollback-only branch, pricing, purchase-return, report-PIN and paused-account checks passed (scripts/security-branch-pricing-regressions.sql)
 - [ ] Leaked-password protection (blocked: must be switched on by the owner in the Supabase dashboard, Auth settings)
+
+## Gateway on/off per channel — December 16
+- [x] Owner choice in Settings → Payment Gateway: online orders only, walk-in only, both, or off (existing shops stay online-only)
+- [x] Server refuses pay links for a channel the owner switched off; customer tracker hides Pay Online when off
+- [x] Walk-in auto-confirm QR on the bill payment step (counter and table billing); waiter QR button opens the bill when walk-in is on
+- [x] 7 rule tests; 260 app tests passed; signed-out call to the new link service refused
+- [ ] Signed-in walk-in QR payment with real Razorpay test keys (blocked: no signed-in shop session here; needs the owner to try one test payment)

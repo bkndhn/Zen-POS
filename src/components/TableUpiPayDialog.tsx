@@ -13,11 +13,14 @@ interface Props {
   upiId: string | null;
   payeeName?: string | null;
   gstApplies?: boolean;
+  /** The shop uses a self-confirming QR for walk-in bills; it is shown on the bill screen, where the final total is known. */
+  autoConfirm?: boolean;
+  canBill?: boolean;
   onSettle: () => void;
 }
 
 /** Customer-facing UPI QR for a table. Settlement always goes through the normal table billing flow. */
-export function TableUpiPayDialog({ open, onOpenChange, tableNumber, seatId, amount, upiId, payeeName, gstApplies, onSettle }: Props) {
+export function TableUpiPayDialog({ open, onOpenChange, tableNumber, seatId, amount, upiId, payeeName, gstApplies, autoConfirm, canBill, onSettle }: Props) {
   const [qr, setQr] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const link = upiId ? buildTableUpiLink({ upiId, payeeName: payeeName || undefined, amount, tableNumber }) : null;
@@ -35,7 +38,18 @@ export function TableUpiPayDialog({ open, onOpenChange, tableNumber, seatId, amo
           <DialogTitle>Table {tableNumber}{seatId ? ` · Seat ${seatId}` : ''} · Pay by UPI</DialogTitle>
           <DialogDescription>Show this to the customer. This QR settles only {seatId ? `seat ${seatId}` : 'this table'} after staff confirmation.</DialogDescription>
         </DialogHeader>
-        {!upiId ? (
+        {autoConfirm ? (
+          <div className="space-y-3 py-2">
+            <p className="text-sm text-muted-foreground">
+              This shop uses a QR that confirms the payment by itself. It is shown on the bill, with tax and charges included.
+            </p>
+            {canBill ? (
+              <Button className="w-full" onClick={onSettle}>Open bill & show QR</Button>
+            ) : (
+              <p className="rounded-lg bg-muted p-3 text-sm font-medium">Ask the cashier to open this {seatId ? 'seat' : 'table'}'s bill and show the QR.</p>
+            )}
+          </div>
+        ) : !upiId ? (
           <p className="py-6 text-center text-sm text-muted-foreground">Add your shop UPI ID in Settings → Shop Details to use table QR payment.</p>
         ) : !link ? (
           <p className="py-6 text-center text-sm text-muted-foreground">Nothing to pay for this table yet.</p>

@@ -3,12 +3,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useQueryClient } from '@tanstack/react-query';
+import { COLLECT_CHANNEL_OPTIONS, normalizeCollectChannels, type CollectChannels } from '@/utils/gatewayChannels';
 import { CreditCard, Save, Loader2, Copy } from 'lucide-react';
 
 type Provider = 'razorpay' | 'phonepe';
@@ -24,6 +25,7 @@ interface Creds {
   salt_key: string;
   salt_index: string;
   is_active: boolean;
+  collect_channels: CollectChannels;
 }
 
 const empty = (provider: Provider): Creds => ({
@@ -36,6 +38,7 @@ const empty = (provider: Provider): Creds => ({
   salt_key: '',
   salt_index: '1',
   is_active: true,
+  collect_channels: 'online',
 });
 
 export const PaymentGatewaySettings: React.FC = () => {
@@ -48,6 +51,7 @@ export const PaymentGatewaySettings: React.FC = () => {
   const [form, setForm] = useState<Creds>(empty('razorpay'));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const queryClient = useQueryClient();
 
   const webhookUrl = `https://${import.meta.env.VITE_SUPABASE_PROJECT_ID}.supabase.co/functions/v1/payments-webhook?provider=${provider}&admin_id=${adminId ?? ''}`;
 
@@ -76,6 +80,7 @@ export const PaymentGatewaySettings: React.FC = () => {
         salt_key: data.salt_key || '',
         salt_index: data.salt_index || '1',
         is_active: data.is_active ?? true,
+        collect_channels: data.is_active === false ? 'off' : normalizeCollectChannels(data.collect_channels),
       } : empty(provider));
       setLoading(false);
     };
@@ -128,7 +133,8 @@ export const PaymentGatewaySettings: React.FC = () => {
         merchant_id: merchantId || null,
         salt_key: saltKey || null,
         salt_index: saltIndex || '1',
-        is_active: form.is_active,
+        is_active: form.collect_channels !== 'off',
+        collect_channels: form.collect_channels,
         is_default: true,
       };
 
@@ -176,8 +182,9 @@ export const PaymentGatewaySettings: React.FC = () => {
 
       const savedId = await Promise.race([saveOperation(), timeoutPromise]);
       if (savedId) {
-        setForm((f) => ({ ...f, id: savedId }));
+        setForm((f) => ({ ...f, id: savedId, is_active: f.collect_channels !== 'off' }));
       }
+      queryClient.invalidateQueries({ queryKey: ['gateway-channels'] });
       toast({ title: 'Payment gateway saved' });
     } catch (err: any) {
       console.error('[PaymentGatewaySettings] handleSave error:', err);
@@ -217,7 +224,7 @@ export const PaymentGatewaySettings: React.FC = () => {
         <CardTitle className="flex items-center gap-2 text-base">
           <CreditCard className="h-5 w-5 text-primary" />
           Payment Gateway (Auto-collect)
-          {form.is_active && form.id && <Badge variant="secondary">Active</Badge>}
+          {form.id && form.is_active && <Badge variant="secondary">Active</Badge>}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -279,12 +286,19 @@ export const PaymentGatewaySettings: React.FC = () => {
           </div>
         )}
 
-        <div className="flex items-center justify-between rounded-xl border p-3">
-          <div>
-            <p className="text-sm font-medium">Enable auto-collection</p>
-            <p className="text-xs text-muted-foreground">Charge customers and subscriptions online.</p>
-          </div>
-          <Switch checked={form.is_active} onCheckedChange={(v) => set('is_active', v)} />
+        <div className="space-y-1.5 rounded-xl border p-3">
+          <Label>Use auto-collection for</Label>
+          <Select value={form.collect_channels} onValueChange={(v) => set('collect_channels', v as CollectChannels)}>
+            <SelectTrigger aria-label="Use auto-collection for"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {COLLECT_CHANNEL_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            {COLLECT_CHANNEL_OPTIONS.find((o) => o.value === form.collect_channels)?.hint}
+          </p>
         </div>
 
         <div className="rounded-xl bg-muted/50 p-3 space-y-1.5">

@@ -18,6 +18,10 @@ import { isValidPhoneNumber } from '@/utils/whatsappBillShare';
 import { toast } from '@/hooks/use-toast';
 import { CustomerQuickLookup } from '@/components/CustomerQuickLookup';
 import { suggestedClearancePct } from '@/utils/expiryPricing';
+import { GatewayCollectDialog } from '@/components/GatewayCollectDialog';
+import { useGatewayChannels } from '@/hooks/useGatewayChannels';
+import { useBranch } from '@/contexts/BranchContext';
+import { pickGatewayTender, receivedMatchesBill } from '@/utils/gatewayChannels';
 
 /** Must match the staff discount cap enforced in secure_create_bill. */
 const STAFF_MAX_DISCOUNT_PCT = 20;
@@ -162,6 +166,13 @@ export const CompletePaymentDialog: React.FC<CompletePaymentDialogProps> = ({
   const [splitWays, setSplitWays] = useState(1);
   const [orderType, setOrderType] = useState<'dine_in' | 'parcel'>(defaultOrderType || 'dine_in');
   const { adminProfileId, profile } = useAuth();
+  // Walk-in auto-confirm QR (only when the owner switched it on for walk-in bills)
+  const gateway = useGatewayChannels();
+  const { operatingBranchId } = useBranch();
+  const [gatewayOpen, setGatewayOpen] = useState(false);
+  const [gatewayPaid, setGatewayPaid] = useState<{ amount: number; transactionId: string } | null>(null);
+  // A received payment belongs to this bill only; forget it once the bill is done and the cart is empty.
+  useEffect(() => { if (cart.length === 0) setGatewayPaid(null); }, [cart.length]);
 
   // When dialog opens, sync orderType to configured default (per branch)
   useEffect(() => {
@@ -309,6 +320,15 @@ export const CompletePaymentDialog: React.FC<CompletePaymentDialogProps> = ({
   const total = subtotal - discountAmount;
   const totalPaymentAmount = Object.values(paymentAmounts).reduce((sum, amount) => sum + amount, 0);
   const remaining = total - totalPaymentAmount;
+
+  // Money already received by QR stays recorded under the UPI tender, even if the dialog is closed and reopened.
+  useEffect(() => {
+    if (!open || !gatewayPaid || !receivedMatchesBill(gatewayPaid.amount, total)) return;
+    const tender = pickGatewayTender(paymentTypes);
+    if (!tender) return;
+    setPaymentAmounts((prev) =>
+      Object.keys(prev).length === 1 && prev[tender] === gatewayPaid.amount ? prev : { [tender]: gatewayPaid.amount });
+  }, [open, gatewayPaid, total, paymentTypes, paymentAmounts]);
 
   // Quick cash tender (display only — does not change what is recorded)
   const [cashTendered, setCashTendered] = useState<number>(0);
@@ -951,6 +971,41 @@ export const CompletePaymentDialog: React.FC<CompletePaymentDialogProps> = ({
             )}
           </div>
           {remaining !== 0 && <div className="text-right text-xs font-bold text-destructive">Remaining: ₹{remaining.toFixed(2)}</div>}
+
+          {gateway.walkin && total >= 1 && (
+            gatewayPaid ? (
+              receivedMatchesBill(gatewayPaid.amount, total) ? (
+                <div className="mt-2 rounded-xl border border-success/40 bg-success/10 p-2 text-xs font-semibold text-success">
+                  ✓ ₹{gatewayPaid.amount.toFixed(2)} received by QR — complete the bill.
+                </div>
+              ) : (
+                <div className="mt-2 rounded-xl border border-destructive/40 bg-destructive/10 p-2 text-xs font-semibold text-destructive">
+                  ₹{gatewayPaid.amount.toFixed(2)} was already received by QR, but this bill is now ₹{total.toFixed(2)}. Settle the difference before completing.
+                </div>
+              )
+            ) : (
+              <Button type="button" variant="outline" className="mt-2 h-11 w-full rounded-xl font-bold" onClick={() => setGatewayOpen(true)}>
+                Show auto-confirm QR · ₹{total.toFixed(2)}
+              </Button>
+            )
+          )}
+          <GatewayCollectDialog
+            open={gatewayOpen}
+            onOpenChange={setGatewayOpen}
+            amount={total}
+            label="Bill payment"
+            branchId={operatingBranchId}
+            onPaid={(info) => {
+              setGatewayPaid(info);
+              const tender = pickGatewayTender(paymentTypes);
+              if (tender) setPaymentAmounts({ [tender]: info.amount });
+              hapticSuccess();
+              toast({
+                title: `₹${info.amount.toFixed(2)} received`,
+                description: tender ? `Recorded as ${tender}. Complete the bill.` : 'Choose the payment type for this bill, then complete it.',
+              });
+            }}
+          />
 
           {cashDue > 0 && (
             <div className="mt-2 rounded-xl border border-border p-2 space-y-1.5">

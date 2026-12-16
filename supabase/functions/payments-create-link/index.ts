@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
     const scope: 'platform' | 'tenant' = purpose === 'subscription' ? 'platform' : 'tenant';
     const creds = scope === 'platform'
       ? await getPlatformCreds(body.provider)
-      : await getCreds(adminId, body.provider, branchId);
+      : await getCreds(adminId, body.provider, branchId, 'online');
 
     const txnId = crypto.randomUUID();
     const callbackUrl = safeRedirect(body.callback_url);

@@ -5913,6 +5913,7 @@ export type Database = {
         Row: {
           admin_id: string
           branch_id: string | null
+          collect_channels: string
           created_at: string
           id: string
           is_active: boolean
@@ -5931,6 +5932,7 @@ export type Database = {
         Insert: {
           admin_id: string
           branch_id?: string | null
+          collect_channels?: string
           created_at?: string
           id?: string
           is_active?: boolean
@@ -5948,6 +5950,7 @@ export type Database = {
         Update: {
           admin_id?: string
           branch_id?: string | null
+          collect_channels?: string
           created_at?: string
           id?: string
           is_active?: boolean
@@ -9409,6 +9412,7 @@ export type Database = {
         }
       }
       get_customer_favourite_items: { Args: { p_phone: string }; Returns: Json }
+      get_gateway_channels: { Args: Record<PropertyKey, never>; Returns: Json }
       get_internal_secret: { Args: { p_name: string }; Returns: string }
       get_item_sales_lines: {
         Args: {

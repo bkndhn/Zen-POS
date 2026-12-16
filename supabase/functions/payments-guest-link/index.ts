@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
     const amount = Number(order.total_amount || 0);
     if (!(amount > 0)) return json({ error: 'Order has no payable amount' }, 400);
 
-    const creds = await getCreds(order.admin_id, body.provider, order.branch_id);
+    const creds = await getCreds(order.admin_id, body.provider, order.branch_id, 'online');
     const txnId = crypto.randomUUID();
     const phone = String(order.customer_phone || '').replace(/\D/g, '');
 
@@ -151,6 +151,9 @@ Deno.serve(async (req) => {
     return json({ success: true, short_url: shortUrl, provider: creds.provider, transaction_id: txnId });
   } catch (e) {
     console.error('payments-guest-link error:', e);
+    if (String((e as Error)?.message || '').startsWith('CHANNEL_OFF')) {
+      return json({ error: 'This shop is not taking online payment right now. Please pay by UPI or at the counter.', gateway_off: true });
+    }
     // 200 so the customer app can show a readable reason instead of a generic failure
     return json({ error: 'Online payment is not set up correctly for this shop yet. Please pay by UPI or at the counter.' });
   }

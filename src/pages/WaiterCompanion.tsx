@@ -65,6 +65,7 @@ import { checkOfflineLicenseStatus } from '@/utils/offlineLicenseManager';
 import { usePrinter } from '@/hooks/usePrinter';
 import { RemoteOrderStatusBoard } from '@/components/reports/RemoteOrderStatusBoard';
 import { TableUpiPayDialog } from '@/components/TableUpiPayDialog';
+import { useGatewayChannels } from '@/hooks/useGatewayChannels';
 import { seatCheckoutUrl, singleCheckoutSeat } from '@/utils/seatCheckout';
 import { useUserPermissions } from '@/hooks/useUserPermissions';
 
@@ -198,6 +199,7 @@ const WaiterCompanion: React.FC = () => {
     const [ordersLoading, setOrdersLoading] = useState(false);
     const [viewOrdersTable, setViewOrdersTable] = useState<string | null>(null);
     const [upiPayTable, setUpiPayTable] = useState<{ table: string; amount: number; seat?: string | null } | null>(null);
+    const gatewayChannels = useGatewayChannels();
     const [shopUpi, setShopUpi] = useState<{ id: string | null; name: string | null }>({ id: null, name: null });
     const [isDark, setIsDark] = useState(() =>
         typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
@@ -1662,6 +1664,8 @@ const WaiterCompanion: React.FC = () => {
                     upiId={shopUpi.id}
                     payeeName={shopUpi.name}
                     gstApplies={gstSettings.enabled}
+                    autoConfirm={gatewayChannels.walkin}
+                    canBill={canBillFromWaiter}
                     onSettle={() => { if (!canBillFromWaiter) return; const payment = upiPayTable; setUpiPayTable(null); if (payment) navigate(seatCheckoutUrl(payment.table, payment.seat ?? null, true)); }}
                 />
 

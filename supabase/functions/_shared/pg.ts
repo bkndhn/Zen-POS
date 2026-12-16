@@ -1,5 +1,6 @@
 // Shared helpers for Razorpay / PhonePe payment gateway integration
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { channelAllows, CHANNEL_OFF, type CollectChannel } from './collectChannels.ts';
 
 export const admin = () =>
   createClient(
@@ -27,6 +28,8 @@ export async function getCreds(
   adminId: string,
   provider?: string,
   branchId?: string | null,
+  /** When set, only credentials the owner switched on for that channel are used. Webhooks pass none. */
+  channel?: CollectChannel,
 ): Promise<GatewayCreds> {
   const sb = admin();
   let q = sb
@@ -38,8 +41,12 @@ export async function getCreds(
   const { data, error } = await q;
   if (error) throw new Error(`Credential lookup failed: ${error.message}`);
   if (!data?.length) throw new Error('No active payment gateway configured for this account.');
+  const usable = channel
+    ? data.filter((c: { collect_channels?: unknown }) => channelAllows(c.collect_channels, channel))
+    : data;
+  if (!usable.length) throw new Error(`${CHANNEL_OFF}: automatic collection is switched off for ${channel} payments.`);
 
-  const scored = (data as (GatewayCreds & { updated_at?: string })[]).sort((a, b) => {
+  const scored = (usable as (GatewayCreds & { updated_at?: string })[]).sort((a, b) => {
     const s = (c: GatewayCreds) =>
       (branchId && c.branch_id === branchId ? 4 : 0) + (c.branch_id === null ? 2 : 0) + (c.webhook_secret ? 1 : 0);
     const d = s(b) - s(a);
