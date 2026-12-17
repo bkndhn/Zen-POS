@@ -134,3 +134,8 @@
 - [x] Walk-in auto-confirm QR on the bill payment step (counter and table billing); waiter QR button opens the bill when walk-in is on
 - [x] 7 rule tests; 260 app tests passed; signed-out call to the new link service refused
 - [ ] Signed-in walk-in QR payment with real Razorpay test keys (blocked: no signed-in shop session here; needs the owner to try one test payment)
+
+## Plans and pricing — December 17
+- [ ] Plan list managed by Super Admin (add, edit, delete) with live updates
+- [ ] Client plans page: current plan, what's included, choose a plan (waits for Super Admin approval)
+- [ ] Super Admin approves or declines plan requests

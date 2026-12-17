@@ -8353,6 +8353,113 @@ export type Database = {
           },
         ]
       }
+      subscription_plan_requests: {
+        Row: {
+          admin_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          id: string
+          plan_id: string | null
+          plan_name: string
+          price_per_month: number
+          requested_by: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          plan_id?: string | null
+          plan_name: string
+          price_per_month: number
+          requested_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          admin_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          plan_id?: string | null
+          plan_name?: string
+          price_per_month?: number
+          requested_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_plan_requests_admin_id_fkey"
+            columns: ["admin_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_plan_requests_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subscription_plans: {
+        Row: {
+          created_at: string
+          description: string | null
+          features: string[]
+          id: string
+          is_active: boolean
+          is_popular: boolean
+          max_branches: number
+          max_sub_users: number
+          name: string
+          price_per_month: number
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          features?: string[]
+          id?: string
+          is_active?: boolean
+          is_popular?: boolean
+          max_branches?: number
+          max_sub_users?: number
+          name: string
+          price_per_month?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          features?: string[]
+          id?: string
+          is_active?: boolean
+          is_popular?: boolean
+          max_branches?: number
+          max_sub_users?: number
+          name?: string
+          price_per_month?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       super_admin_settings: {
         Row: {
           id: number
@@ -9020,6 +9127,10 @@ export type Database = {
         Args: { p_admin_id: string; p_branch_id: string }
         Returns: boolean
       }
+      cancel_subscription_plan_request: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       check_admin_storage_allowance: {
         Args: { p_admin_id: string }
         Returns: Json
@@ -9176,6 +9287,10 @@ export type Database = {
           p_transfer_date: string
         }
         Returns: Json
+      }
+      decide_subscription_plan_request: {
+        Args: { p_approve: boolean; p_note?: string; p_request_id: string }
+        Returns: undefined
       }
       dispatch_client_webhook: {
         Args: {
@@ -9798,6 +9913,10 @@ export type Database = {
       report_counter_connection: {
         Args: { p_device_id: string; p_device_label: string }
         Returns: undefined
+      }
+      request_subscription_plan: {
+        Args: { p_plan_id: string }
+        Returns: string
       }
       resolve_branch_menu: {
         Args: { p_branch_code: string; p_shop_slug: string }
