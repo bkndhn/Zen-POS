@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { requireOnline } from '@/utils/onlineGuard';
+import { PlanCatalogue } from '@/components/PlanCatalogue';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { SubscriptionBilling } from '@/components/SubscriptionBilling';
@@ -424,6 +425,8 @@ const RenewSubscription: React.FC = () => {
             </div>
           </div>
         </Card>
+
+        <PlanCatalogue adminId={adminId} isOwner={profile?.role === 'admin'} />
 
         {/* ============================================================ */}
         {/*  SELECT SUBSCRIPTION DURATION & PLAN CARD                    */}

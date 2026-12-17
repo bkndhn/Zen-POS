@@ -17,6 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ALL_NAV_ITEMS } from '@/config/navItems';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SubscriptionPackPricing } from '@/components/SubscriptionPackPricing';
+import { SubscriptionPlansManager } from '@/components/SubscriptionPlansManager';
 import { ResetPasswordDialog } from '@/components/ResetPasswordDialog';
 import { EditContactDialog } from '@/components/EditContactDialog';
 import { SuperAdminAiLimits } from '@/components/SuperAdminAiLimits';
@@ -1864,6 +1865,9 @@ const SuperAdminUsers: React.FC = () => {
             ) : (
               <div className="space-y-6">
                 {/* Per-client / per-branch pack pricing */}
+                {/* Plan list shops choose from + their pending choices */}
+                <SubscriptionPlansManager admins={admins as any} onAccountsChanged={fetchUsers} />
+
                 <SubscriptionPackPricing admins={admins as any} />
 
                 {/* Payment Settings Card */}
