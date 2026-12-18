@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { walkinCeiling, withinCeiling } from '../../supabase/functions/_shared/walkinCeiling';
+import { acceptsCalciExpression } from '@/utils/boundedLineParse';
 import { isValidEmail } from '@/utils/securityUtils';
 
 const items = {
@@ -45,5 +46,16 @@ describe('sign-in address check cannot be stalled', () => {
     expect(isValidEmail('owner@shop')).toBe(false);
     expect(isValidEmail('ow ner@shop.in')).toBe(false);
     expect(isValidEmail('a@b@c.in')).toBe(false);
+  });
+});
+
+describe('counter expression size is bounded before quantity parsing', () => {
+  it('rejects long malformed input instead of starting the quantity regex', () => {
+    expect(acceptsCalciExpression('1' + ' '.repeat(50000) + '*bad')).toBe(false);
+  });
+  it('keeps ordinary multi-item entries', () => {
+    expect(acceptsCalciExpression('1*3+tea*2')).toBe(true);
+    expect(acceptsCalciExpression('a'.repeat(500))).toBe(true);
+    expect(acceptsCalciExpression('a'.repeat(501))).toBe(false);
   });
 });

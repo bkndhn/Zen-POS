@@ -1,5 +1,5 @@
 import { useBranchSettings } from "@/hooks/useBranchSettings";
-import { boundedLines } from '@/utils/boundedLineParse';
+import { boundedLines, acceptsCalciExpression } from '@/utils/boundedLineParse';
 import { useNearExpiryItems } from '@/hooks/useNearExpiryItems';
 import { buildItemTrie } from '@/utils/searchTrie';
 import { useMostSoldItems } from '@/hooks/useMostSoldItems';
@@ -105,8 +105,6 @@ const isLowStock = (item: Item): boolean => {
 };
 
 // Removed inline getSimplifiedUnit - now using getShortUnit from timeUtils
-/** Longest quick-billing entry the counter accepts. */
-const MAX_CALCI_EXPRESSION = 500;
 interface CartItem extends Item {
   quantity: number;
   store_price?: number;
@@ -2590,7 +2588,7 @@ const Billing = () => {
   const [unassignedCodeInfo, setUnassignedCodeInfo] = useState<{ code: string; price: number; qty: number } | null>(null);
   const handleCalciSubmit = (expression: string): boolean => {
     // A real counter entry is short; refuse anything long before pattern matching
-    if (expression.length > MAX_CALCI_EXPRESSION) return false;
+    if (!acceptsCalciExpression(expression)) return false;
     if (!expression.trim()) {
       setCart([]);
       return true;

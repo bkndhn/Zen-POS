@@ -61,3 +61,7 @@ export function splitNameAndPrice(input: string): { name: string; price: number 
 
   return attempt(numberStart) || (numberStart !== fractionStart ? attempt(fractionStart) : null);
 }
+
+/** Refuse oversized counter expressions before any quantity-pattern work. */
+export const MAX_CALCI_EXPRESSION = 500;
+export const acceptsCalciExpression = (value: string) => value.length <= MAX_CALCI_EXPRESSION;

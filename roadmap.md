@@ -140,3 +140,16 @@
 - [x] Client plans page: current plan, what's included, choose a plan (waits for Super Admin approval)
 - [x] Super Admin approves or declines plan requests
 - [x] 18 rollback-only plan approval checks pass (scripts/subscription-plan-regressions.sql)
+
+
+## Selected security fixes — December 18
+- [x] Bound email and quick-counter input before parsing; tests added
+- [x] Deny paused platform-admin reads and restrict branch-settings and archive-status readers
+- [x] Disable obsolete caller-priced bill creation; current Billing/Table Billing/offline entry point retained
+- [x] Remove recent-expense access for unrelated staff; drawer uses checked cash-paid-out total
+- [x] Payment-link contact comes from stored order; automatic reminders disabled
+- [x] 14 rollback-only database access checks passed; all test fixtures rolled back
+- [x] Walk-in menu ceiling and password-reset reauthentication/auditing safeguards deployed
+- [ ] Full walk-in amount binding: waits for owner's decision about arbitrary counter entries, discounts and unsaved bills
+- [ ] Target-owned password recovery: waits for owner's decision to replace admin-assigned passwords with recovery links
+- [ ] Leaked-password protection: external Supabase setting must be enabled by owner
