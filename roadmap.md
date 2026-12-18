@@ -136,6 +136,7 @@
 - [ ] Signed-in walk-in QR payment with real Razorpay test keys (blocked: no signed-in shop session here; needs the owner to try one test payment)
 
 ## Plans and pricing — December 17
-- [ ] Plan list managed by Super Admin (add, edit, delete) with live updates
-- [ ] Client plans page: current plan, what's included, choose a plan (waits for Super Admin approval)
-- [ ] Super Admin approves or declines plan requests
+- [x] Plan list managed by Super Admin (add, edit, delete) with live updates
+- [x] Client plans page: current plan, what's included, choose a plan (waits for Super Admin approval)
+- [x] Super Admin approves or declines plan requests
+- [x] 18 rollback-only plan approval checks pass (scripts/subscription-plan-regressions.sql)
