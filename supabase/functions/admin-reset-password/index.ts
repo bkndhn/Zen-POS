@@ -30,9 +30,23 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const targetProfileId: string | undefined = body.target_profile_id;
     const newPassword: string | undefined = body.new_password;
-    if (!targetProfileId || !newPassword || newPassword.length < 6) {
-      return json({ error: "target_profile_id and new_password (min 6 chars) required" }, 400);
+    const currentPassword: string | undefined = body.current_password;
+    if (typeof targetProfileId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetProfileId)
+      || typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 128) {
+      return json({ error: "target_profile_id and new_password (8 to 128 characters) required" }, 400);
     }
+    // The person asking must prove it is really them, not just an open screen left signed in
+    if (typeof currentPassword !== "string" || !currentPassword || currentPassword.length > 128 || !userData.user.email) {
+      return json({ error: "Enter your own password to confirm this change" }, 400);
+    }
+    const verifier = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: proof, error: proofErr } = await verifier.auth.signInWithPassword({
+      email: userData.user.email, password: currentPassword,
+    });
+    if (proofErr || proof?.user?.id !== userData.user.id) {
+      return json({ error: "Your own password is not correct" }, 403);
+    }
+    await verifier.auth.signOut({ scope: "local" }).catch(() => {});
 
     const admin = createClient(supabaseUrl, serviceKey);
 
@@ -71,6 +85,21 @@ Deno.serve(async (req) => {
       password: newPassword,
     });
     if (upErr) return json({ error: upErr.message }, 400);
+
+    // Every reset is recorded so the owner can see who changed whose password
+    const { error: auditErr } = await admin.from("security_audit_log").insert({
+      event_type: "auth",
+      action: "password_reset_by_admin",
+      severity: "warning",
+      actor_user_id: caller.user_id,
+      actor_profile_id: caller.id,
+      actor_role: caller.role,
+      admin_id: target.role === "admin" ? target.id : target.admin_id,
+      target_table: "profiles",
+      target_record_id: target.id,
+      details: { self: isSelf },
+    });
+    if (auditErr) console.error("admin-reset-password: audit log failed", auditErr.message);
 
     return json({ ok: true });
   } catch (e) {

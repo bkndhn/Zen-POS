@@ -24,6 +24,7 @@ const generatePwd = () => {
 
 export const ResetPasswordDialog: React.FC<Props> = ({ open, onOpenChange, targetProfileId, targetLabel }) => {
   const [pwd, setPwd] = useState('');
+  const [ownPwd, setOwnPwd] = useState('');
   const [show, setShow] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -36,12 +37,21 @@ export const ResetPasswordDialog: React.FC<Props> = ({ open, onOpenChange, targe
       toast({ title: 'Weak password', description: 'Password must contain uppercase, lowercase, and a number.', variant: 'destructive' });
       return;
     }
+    if (!ownPwd) {
+      toast({ title: 'Confirm it is you', description: 'Enter your own password to change this one.', variant: 'destructive' });
+      return;
+    }
     setSaving(true);
     try {
       requireOnline('Resetting a password');
       const { data, error } = await supabase.functions.invoke('admin-reset-password', {
-        body: { target_profile_id: targetProfileId, new_password: pwd },
+        body: { target_profile_id: targetProfileId, new_password: pwd, current_password: ownPwd },
       });
+      if (error || (data as any)?.error) {
+        let message = (data as any)?.error;
+        try { message = message || (await (error as any)?.context?.json?.())?.error; } catch {}
+        throw new Error(typeof message === 'string' ? message : 'Unable to reset password');
+      }
       // Cleanly terminate active sessions for the targeted user
       try {
         const bc = new BroadcastChannel('zenpos-session-sync');
@@ -72,6 +82,7 @@ export const ResetPasswordDialog: React.FC<Props> = ({ open, onOpenChange, targe
         description: `New password set for ${targetLabel}. Share it securely.`,
       });
       setPwd('');
+      setOwnPwd('');
       onOpenChange(false);
     } catch (e: any) {
       toast({ title: 'Reset failed', description: e?.message || 'Unable to reset password', variant: 'destructive' });
@@ -97,7 +108,7 @@ export const ResetPasswordDialog: React.FC<Props> = ({ open, onOpenChange, targe
                 type={show ? 'text' : 'password'}
                 value={pwd}
                 onChange={(e) => setPwd(e.target.value)}
-                placeholder="At least 6 characters"
+                placeholder="At least 8 characters"
                 autoFocus
               />
               <button
@@ -112,11 +123,20 @@ export const ResetPasswordDialog: React.FC<Props> = ({ open, onOpenChange, targe
               <RefreshCw className="w-4 h-4" />
             </Button>
           </div>
+          <Label htmlFor="reset-own-password" className="text-xs">Your own password</Label>
+          <Input
+            id="reset-own-password"
+            type="password"
+            autoComplete="current-password"
+            value={ownPwd}
+            onChange={(e) => setOwnPwd(e.target.value)}
+            placeholder="Confirms it is really you"
+          />
           <p className="text-[11px] text-muted-foreground">Copy or share the password securely with the user. It won't be shown again.</p>
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
-          <Button onClick={submit} disabled={saving || !pwd}>
+          <Button onClick={submit} disabled={saving || !pwd || !ownPwd}>
             {saving ? 'Saving…' : 'Update Password'}
           </Button>
         </DialogFooter>

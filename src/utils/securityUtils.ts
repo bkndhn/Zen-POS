@@ -30,8 +30,14 @@ export const sanitizeInput = (input: string): string => {
 // Validate email format
 export const isValidEmail = (email: string): boolean => {
     if (!email || typeof email !== 'string') return false;
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email) && email.length <= 254;
+    // Length first, so an over-long address is never handed to the pattern
+    if (email.length > 254) return false;
+    if (/\s/.test(email)) return false;
+    const at = email.indexOf('@');
+    if (at <= 0 || at !== email.lastIndexOf('@')) return false;
+    const domain = email.slice(at + 1);
+    const dot = domain.lastIndexOf('.');
+    return dot > 0 && dot < domain.length - 1;
 };
 
 // Validate password strength

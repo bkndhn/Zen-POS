@@ -46,7 +46,8 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const purpose: 'order' | 'subscription' = body.purpose === 'subscription' ? 'subscription' : 'order';
-    const customerPhone = String(body.customer_phone || '').replace(/\D/g, '').slice(0, 15);
+    // The contact number is taken from the stored order below, never from the request
+    let customerPhone = '';
     const customerName = String(body.customer_name || 'Customer').slice(0, 80);
     const description = String(body.description || 'Payment').slice(0, 120);
 
@@ -78,7 +79,7 @@ Deno.serve(async (req) => {
       if (!/^[0-9a-f-]{36}$/i.test(refId)) return json({ error: 'reference_id (order) required' }, 400);
       const { data: order } = await sb
         .from('remote_orders')
-        .select('id, admin_id, branch_id, total_amount, is_paid, status')
+        .select('id, admin_id, branch_id, total_amount, is_paid, status, customer_phone')
         .eq('id', refId)
         .eq('admin_id', adminId)
         .maybeSingle();
@@ -94,6 +95,7 @@ Deno.serve(async (req) => {
       amount = Number(order.total_amount || 0);
       referenceId = order.id;
       referenceType = 'remote_order';
+      customerPhone = String(order.customer_phone || '').replace(/\D/g, '').slice(0, 15);
     }
     if (!Number.isFinite(amount) || amount <= 0) return json({ error: 'Nothing to pay' }, 400);
 
@@ -124,7 +126,7 @@ Deno.serve(async (req) => {
           ...(customerPhone ? { contact: customerPhone.length === 10 ? `+91${customerPhone}` : `+${customerPhone}` } : {}),
         },
         notify: { sms: false, email: false },
-        reminder_enable: true,
+        reminder_enable: false,
         // Explicitly enable all payment methods including UPI
         options: {
           checkout: {

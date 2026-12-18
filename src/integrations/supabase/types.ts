@@ -9730,6 +9730,10 @@ export type Database = {
         Args: { p_branch_id?: string; p_date: string; p_recent_since?: string }
         Returns: Json
       }
+      get_shift_cash_paid_out: {
+        Args: { p_branch_id: string; p_date?: string; p_since?: string }
+        Returns: number
+      }
       get_shift_sales_tally: {
         Args: { p_branch_id: string; p_date?: string; p_shift_id?: string }
         Returns: Json

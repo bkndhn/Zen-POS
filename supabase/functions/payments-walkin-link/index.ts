@@ -5,6 +5,7 @@ import { admin, getCreds, rzpFetch, phonepePay } from '../_shared/pg.ts';
 import { tenantIdOf, ownedBranchId, type TenantProfile } from '../_shared/pricing.ts';
 import { mayCreateOrderLink } from '../_shared/paymentAccess.ts';
 import { settle } from '../_shared/settle.ts';
+import { walkinCeiling, withinCeiling } from '../_shared/walkinCeiling.ts';
 
 const APP_URL = Deno.env.get('APP_URL') || 'https://zen-pos1.lovable.app';
 
@@ -19,6 +20,12 @@ const CreateSchema = z.object({
   amount: z.number().finite().min(1).max(1_000_000),
   label: z.string().trim().max(60).optional(),
   branch_id: z.string().uuid().nullish(),
+  lines: z.array(z.object({
+    id: z.string().uuid().nullable(),
+    quantity: z.number().finite().positive().max(1_000_000),
+    total: z.number().finite().min(0).max(1_000_000),
+  })).max(300).optional(),
+  charge_ids: z.array(z.string().uuid()).max(30).optional(),
 });
 const StatusSchema = z.object({
   action: z.literal('status'),
@@ -101,6 +108,47 @@ Deno.serve(async (req) => {
 
     const amount = Math.round(body.amount * 100) / 100;
     const label = body.label || 'Bill payment';
+
+    // Staff may only ask for what the stored menu says the bill is worth. The owner sets prices, so is not capped.
+    if (profile.role !== 'admin') {
+      const { data: perms } = await sb.from('user_permissions').select('page_name, has_access')
+        .eq('user_id', profile.user_id).in('page_name', ['billing', 'tableBilling', 'calci_billing']);
+      const allowed = new Set((perms || []).filter((p) => p.has_access).map((p) => p.page_name));
+      if (!allowed.size) return json({ error: 'You are not allowed to collect payments' }, 403);
+
+      const lines = body.lines || [];
+      const ids = [...new Set(lines.map((l) => l.id).filter((id): id is string => !!id))];
+      let itemQuery = sb.from('items')
+        .select('id, price, price_zomato, price_swiggy, base_value, tax_rate_id, is_tax_inclusive')
+        .eq('admin_id', adminId).in('id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);
+      if (branchId) itemQuery = itemQuery.eq('branch_id', branchId);
+      const { data: itemRows } = await itemQuery;
+      const taxIds = [...new Set((itemRows || []).map((i) => i.tax_rate_id).filter(Boolean))] as string[];
+      const { data: taxRows } = taxIds.length
+        ? await sb.from('tax_rates').select('id, rate, cess_rate').in('id', taxIds)
+        : { data: [] as { id: string; rate: number; cess_rate: number }[] };
+      const { data: owner } = await sb.from('profiles').select('user_id').eq('id', adminId).maybeSingle();
+      const { data: gstRows } = owner?.user_id
+        ? await sb.from('shop_settings').select('gst_enabled').eq('user_id', owner.user_id).eq('gst_enabled', true).limit(1)
+        : { data: [] as { gst_enabled: boolean }[] };
+      const chargeIds = body.charge_ids || [];
+      const { data: chargeRows } = chargeIds.length
+        ? await sb.from('additional_charges').select('id, amount, charge_type').eq('admin_id', adminId).eq('is_active', true).in('id', chargeIds)
+        : { data: [] as { id: string; amount: number; charge_type: string }[] };
+
+      const result = walkinCeiling({
+        lines,
+        items: Object.fromEntries((itemRows || []).map((i) => [i.id, i])),
+        taxRates: Object.fromEntries((taxRows || []).map((t) => [t.id, t])),
+        gstEnabled: !!gstRows?.length,
+        charges: chargeRows || [],
+        allowFreeLines: allowed.has('calci_billing'),
+      });
+      if (!result.ok || !withinCeiling(amount, result.ceiling)) {
+        console.warn('payments-walkin-link: amount refused', { reason: result.ok ? 'above_menu' : result.reason, user: profile.id });
+        return json({ error: 'This amount does not match the menu prices for this bill. Take the payment another way, or ask the owner.' }, 403);
+      }
+    }
 
     let creds;
     try {

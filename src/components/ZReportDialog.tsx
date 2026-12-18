@@ -98,16 +98,13 @@ export const ZReportDialog: React.FC<ZReportDialogProps> = ({ open, onOpenChange
       }
 
       // Cash expenses paid from the drawer during this shift reduce expected cash
-      let expQuery = supabase
-        .from('expenses')
-        .select('amount, payment_mode, created_at, date')
-        .eq('admin_id', adminId)
-        .eq('branch_id', branchId);
-      expQuery = shiftData?.opened_at ? expQuery.gte('created_at', shiftData.opened_at) : expQuery.eq('date', today);
-      const { data: expData } = await expQuery;
-      const cashPaidOut = (expData || [])
-        .filter((e: any) => !e.payment_mode || String(e.payment_mode).toLowerCase() === 'cash')
-        .reduce((s: number, e: any) => s + (Number(e.amount) || 0), 0);
+      // One checked total from the server: the cashier never reads other people's expense entries
+      const { data: paidOut } = await (supabase.rpc as any)('get_shift_cash_paid_out', {
+        p_branch_id: branchId,
+        p_since: shiftData?.opened_at || null,
+        p_date: shiftData?.opened_at ? null : today,
+      });
+      const cashPaidOut = Number(paidOut) || 0;
 
       // Cash already moved to the safe during this shift is no longer in the drawer
       let midShiftDrops = 0;

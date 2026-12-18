@@ -27,6 +27,8 @@ import { pickGatewayTender, receivedMatchesBill } from '@/utils/gatewayChannels'
 const STAFF_MAX_DISCOUNT_PCT = 20;
 
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 interface CartItem {
   id: string;
   name: string;
@@ -995,6 +997,12 @@ export const CompletePaymentDialog: React.FC<CompletePaymentDialogProps> = ({
             amount={total}
             label="Bill payment"
             branchId={operatingBranchId}
+            lines={cart.map((item) => {
+              const qty = getEffectiveQty(item);
+              const total = itemTotalOverrides[item.id] !== undefined ? itemTotalOverrides[item.id] : (qty / (item.base_value || 1)) * item.price;
+              return { id: UUID_RE.test(String(item.id)) ? String(item.id) : null, quantity: qty, total: Math.max(0, Math.round(total * 100) / 100) };
+            }).filter((l) => l.quantity > 0)}
+            chargeIds={additionalCharges.filter((c) => selectedCharges[c.id] && UUID_RE.test(String(c.id))).map((c) => String(c.id))}
             onPaid={(info) => {
               setGatewayPaid(info);
               const tender = pickGatewayTender(paymentTypes);

@@ -11,6 +11,9 @@ interface Props {
   amount: number;
   label?: string;
   branchId?: string | null;
+  /** The bill's lines and selected charges, so the server can check the amount against the menu. */
+  lines?: { id: string | null; quantity: number; total: number }[];
+  chargeIds?: string[];
   /** Called once, when the provider confirms the money arrived. */
   onPaid: (info: { amount: number; transactionId: string }) => void;
 }
@@ -25,7 +28,7 @@ let lastLink: { key: string; transactionId: string; shortUrl: string; testMode: 
 const REUSE_MS = 25 * 60 * 1000;
 
 /** Shows a pay QR from the shop's own gateway and waits for the provider to confirm it. */
-export function GatewayCollectDialog({ open, onOpenChange, amount, label, branchId, onPaid }: Props) {
+export function GatewayCollectDialog({ open, onOpenChange, amount, label, branchId, lines, chargeIds, onPaid }: Props) {
   const [stage, setStage] = useState<Stage>('creating');
   const [qr, setQr] = useState<string | null>(null);
   const [message, setMessage] = useState('');
@@ -33,6 +36,8 @@ export function GatewayCollectDialog({ open, onOpenChange, amount, label, branch
   const [attempt, setAttempt] = useState(0);
   const onPaidRef = useRef(onPaid);
   onPaidRef.current = onPaid;
+  const billRef = useRef({ lines, chargeIds });
+  billRef.current = { lines, chargeIds };
 
   useEffect(() => {
     if (!open) return;
@@ -57,7 +62,7 @@ export function GatewayCollectDialog({ open, onOpenChange, amount, label, branch
         res = { transaction_id: lastLink.transactionId, short_url: lastLink.shortUrl, test_mode: lastLink.testMode };
       } else {
         const { data, error } = await supabase.functions.invoke('payments-walkin-link', {
-          body: { action: 'create', amount: Math.round(amount * 100) / 100, label, branch_id: branchId || null },
+          body: { action: 'create', amount: Math.round(amount * 100) / 100, label, branch_id: branchId || null, lines: billRef.current.lines, charge_ids: billRef.current.chargeIds },
         });
         if (stopped) return;
         res = data as any;
