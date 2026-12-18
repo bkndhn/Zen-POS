@@ -150,6 +150,6 @@
 - [x] Payment-link contact comes from stored order; automatic reminders disabled
 - [x] 14 rollback-only database access checks passed; all test fixtures rolled back
 - [x] Walk-in menu ceiling and password-reset reauthentication/auditing safeguards deployed
-- [ ] Full walk-in amount binding: waits for owner's decision about arbitrary counter entries, discounts and unsaved bills
-- [ ] Target-owned password recovery: waits for owner's decision to replace admin-assigned passwords with recovery links
+- [x] Walk-in pay amount: staff capped at stored menu value; discounts, owner amounts and owner-permitted typed counter entries stay by design
+- [x] Platform admin can only email a shop owner a reset link and cannot reset staff; owners still set passwords for their own staff (staff sign-ins have no mailbox)
 - [ ] Leaked-password protection: external Supabase setting must be enabled by owner

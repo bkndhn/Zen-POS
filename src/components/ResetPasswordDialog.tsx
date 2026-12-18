@@ -13,6 +13,8 @@ interface Props {
   onOpenChange: (v: boolean) => void;
   targetProfileId: string;
   targetLabel: string;
+  /** Send a reset link to the account's own email instead of choosing its password. */
+  recoveryLink?: boolean;
 }
 
 const generatePwd = () => {
@@ -22,18 +24,18 @@ const generatePwd = () => {
   return Array.from(arr, (v) => chars[v % chars.length]).join('');
 };
 
-export const ResetPasswordDialog: React.FC<Props> = ({ open, onOpenChange, targetProfileId, targetLabel }) => {
+export const ResetPasswordDialog: React.FC<Props> = ({ open, onOpenChange, targetProfileId, targetLabel, recoveryLink = false }) => {
   const [pwd, setPwd] = useState('');
   const [ownPwd, setOwnPwd] = useState('');
   const [show, setShow] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const submit = async () => {
-    if (!pwd || pwd.length < 8) {
+    if (!recoveryLink && (!pwd || pwd.length < 8)) {
       toast({ title: 'Too short', description: 'Password must be at least 8 characters.', variant: 'destructive' });
       return;
     }
-    if (!/[A-Z]/.test(pwd) || !/[a-z]/.test(pwd) || !/[0-9]/.test(pwd)) {
+    if (!recoveryLink && (!/[A-Z]/.test(pwd) || !/[a-z]/.test(pwd) || !/[0-9]/.test(pwd))) {
       toast({ title: 'Weak password', description: 'Password must contain uppercase, lowercase, and a number.', variant: 'destructive' });
       return;
     }
@@ -45,12 +47,20 @@ export const ResetPasswordDialog: React.FC<Props> = ({ open, onOpenChange, targe
     try {
       requireOnline('Resetting a password');
       const { data, error } = await supabase.functions.invoke('admin-reset-password', {
-        body: { target_profile_id: targetProfileId, new_password: pwd, current_password: ownPwd },
+        body: recoveryLink
+          ? { target_profile_id: targetProfileId, current_password: ownPwd }
+          : { target_profile_id: targetProfileId, new_password: pwd, current_password: ownPwd },
       });
       if (error || (data as any)?.error) {
         let message = (data as any)?.error;
         try { message = message || (await (error as any)?.context?.json?.())?.error; } catch {}
         throw new Error(typeof message === 'string' ? message : 'Unable to reset password');
+      }
+      if (recoveryLink) {
+        toast({ title: 'Reset link sent', description: `${targetLabel} will get an email with a link to choose a new password.` });
+        setOwnPwd('');
+        onOpenChange(false);
+        return;
       }
       // Cleanly terminate active sessions for the targeted user
       try {
@@ -97,10 +107,13 @@ export const ResetPasswordDialog: React.FC<Props> = ({ open, onOpenChange, targe
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><KeyRound className="w-4 h-4" /> Reset Password</DialogTitle>
           <DialogDescription className="text-xs">
-            Set a new password for <strong>{targetLabel}</strong>. The user can sign in immediately with the new password.
+            {recoveryLink
+              ? <>Send <strong>{targetLabel}</strong> an email with a link to choose their own new password. You never see or set it.</>
+              : <>Set a new password for <strong>{targetLabel}</strong>. The user can sign in immediately with the new password.</>}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
+          {!recoveryLink && (<>
           <Label className="text-xs">New password</Label>
           <div className="flex gap-2">
             <div className="relative flex-1">
@@ -123,6 +136,7 @@ export const ResetPasswordDialog: React.FC<Props> = ({ open, onOpenChange, targe
               <RefreshCw className="w-4 h-4" />
             </Button>
           </div>
+          </>)}
           <Label htmlFor="reset-own-password" className="text-xs">Your own password</Label>
           <Input
             id="reset-own-password"
@@ -132,12 +146,12 @@ export const ResetPasswordDialog: React.FC<Props> = ({ open, onOpenChange, targe
             onChange={(e) => setOwnPwd(e.target.value)}
             placeholder="Confirms it is really you"
           />
-          <p className="text-[11px] text-muted-foreground">Copy or share the password securely with the user. It won't be shown again.</p>
+          {!recoveryLink && <p className="text-[11px] text-muted-foreground">Copy or share the password securely with the user. It won't be shown again.</p>}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
-          <Button onClick={submit} disabled={saving || !pwd || !ownPwd}>
-            {saving ? 'Saving…' : 'Update Password'}
+          <Button onClick={submit} disabled={saving || (!recoveryLink && !pwd) || !ownPwd}>
+            {saving ? 'Saving…' : recoveryLink ? 'Send reset link' : 'Update Password'}
           </Button>
         </DialogFooter>
       </DialogContent>

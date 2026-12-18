@@ -3,6 +3,15 @@ import { isActiveProfile } from "../_shared/activeProfile.ts";
 // Callable by super_admin (target: any) or admin (target: sub-user under them).
 // Uses service role to update the target user's password.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { z } from "npm:zod@3";
+import { resetAction } from "./policy.ts";
+
+const APP_URL = (Deno.env.get("APP_URL") || "https://zen-pos1.lovable.app").replace(/\/$/, "");
+const BodySchema = z.object({
+  target_profile_id: z.string().uuid(),
+  new_password: z.string().min(8).max(128).optional(),
+  current_password: z.string().min(1).max(128),
+});
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -27,16 +36,16 @@ Deno.serve(async (req) => {
     const { data: userData, error: userErr } = await userClient.auth.getUser();
     if (userErr || !userData?.user) return json({ error: "Not authenticated" }, 401);
 
-    const body = await req.json().catch(() => ({}));
-    const targetProfileId: string | undefined = body.target_profile_id;
-    const newPassword: string | undefined = body.new_password;
-    const currentPassword: string | undefined = body.current_password;
-    if (typeof targetProfileId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetProfileId)
-      || typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 128) {
-      return json({ error: "target_profile_id and new_password (8 to 128 characters) required" }, 400);
+    const parsed = BodySchema.safeParse(await req.json().catch(() => ({})));
+    if (!parsed.success) {
+      const fields = parsed.error.flatten().fieldErrors;
+      return json({ error: fields.current_password ? "Enter your own password to confirm this change" : "Choose a password of 8 to 128 characters", fields }, 400);
     }
+    const targetProfileId = parsed.data.target_profile_id;
+    const newPassword = parsed.data.new_password;
+    const currentPassword = parsed.data.current_password;
     // The person asking must prove it is really them, not just an open screen left signed in
-    if (typeof currentPassword !== "string" || !currentPassword || currentPassword.length > 128 || !userData.user.email) {
+    if (!userData.user.email) {
       return json({ error: "Enter your own password to confirm this change" }, 400);
     }
     const verifier = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -68,28 +77,36 @@ Deno.serve(async (req) => {
       .eq("id", targetProfileId).maybeSingle();
     if (!target) return json({ error: "Target not found" }, 404);
 
-    // Authorization
-    const isSuper = caller.role === "super_admin";
-    const isAdminOverSub =
-      caller.role === "admin" && target.role === "user" && target.admin_id === caller.id;
+    // Authorization: who may do this, and whether they may choose the password at all
+    const action = resetAction(caller, target);
+    if (action === "deny") {
+      return json({ error: caller.role === "super_admin"
+        ? "Staff passwords are managed by the shop owner"
+        : "Not authorized to reset this user's password" }, 403);
+    }
     const isSelf = caller.user_id === target.user_id;
-    if (!isSuper && !isAdminOverSub && !isSelf) {
-      return json({ error: "Not authorized to reset this user's password" }, 403);
-    }
-    // Admins may not reset another admin or super_admin
-    if (caller.role === "admin" && target.role !== "user" && !isSelf) {
-      return json({ error: "Admins can only reset their sub-users' passwords" }, 403);
-    }
 
-    const { error: upErr } = await admin.auth.admin.updateUserById(target.user_id, {
-      password: newPassword,
-    });
-    if (upErr) return json({ error: upErr.message }, 400);
+    if (action === "link") {
+      // The platform never chooses a shop owner's password: the owner sets it from a link sent to their own email
+      const { data: targetUser } = await admin.auth.admin.getUserById(target.user_id);
+      const email = targetUser?.user?.email;
+      if (!email) return json({ error: "This account has no email address to send a link to" }, 400);
+      const mailer = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { error: mailErr } = await mailer.auth.resetPasswordForEmail(email, { redirectTo: `${APP_URL}/reset-password` });
+      if (mailErr) {
+        console.error("admin-reset-password: recovery email failed", mailErr.message);
+        return json({ error: "Could not send the reset link. Try again in a few minutes." }, 400);
+      }
+    } else {
+      if (!newPassword) return json({ error: "Choose a password of 8 to 128 characters" }, 400);
+      const { error: upErr } = await admin.auth.admin.updateUserById(target.user_id, { password: newPassword });
+      if (upErr) return json({ error: upErr.message }, 400);
+    }
 
     // Every reset is recorded so the owner can see who changed whose password
     const { error: auditErr } = await admin.from("security_audit_log").insert({
       event_type: "auth",
-      action: "password_reset_by_admin",
+      action: action === "link" ? "password_recovery_link_sent" : "password_reset_by_admin",
       severity: "warning",
       actor_user_id: caller.user_id,
       actor_profile_id: caller.id,
@@ -101,7 +118,7 @@ Deno.serve(async (req) => {
     });
     if (auditErr) console.error("admin-reset-password: audit log failed", auditErr.message);
 
-    return json({ ok: true });
+    return json({ ok: true, link_sent: action === "link" });
   } catch (e) {
     return json({ error: (e as Error).message || "Unknown error" }, 500);
   }

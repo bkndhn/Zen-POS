@@ -36,3 +36,4 @@
 - Public table-order insertion derives menu identity, price, quantity base and total from stored menu items; active tenant staff retain manual order pricing.
 - Gateway collection scope (payment_gateway_credentials.collect_channels) is enforced in getCreds when a pay link is created; webhooks and status checks pass no channel so in-flight payments still confirm. Screens only mirror it via get_gateway_channels.
 - Walk-in gateway QR lives in the shared bill payment step, charges the final bill total and only pre-fills the UPI tender; it never creates or settles a bill, so stock and bill numbering stay with secure_create_bill.
+- Password changes for another account follow admin-reset-password/policy.ts: the platform admin only triggers a recovery email to a shop owner and never sets a password, because setting one would let the platform sign in as a tenant; owners set passwords only for their own staff.

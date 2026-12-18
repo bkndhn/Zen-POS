@@ -2426,6 +2426,7 @@ const SuperAdminUsers: React.FC = () => {
           onOpenChange={(v) => !v && setPwdTarget(null)}
           targetProfileId={pwdTarget.id}
           targetLabel={pwdTarget.label}
+          recoveryLink
         />
       )}
 
