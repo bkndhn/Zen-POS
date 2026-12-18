@@ -21,6 +21,7 @@ BEGIN
   INSERT INTO public.user_permissions(user_id,page_name,has_access) VALUES(staff.user_id,'billing',true);
   INSERT INTO public.expenses(id,admin_id,branch_id,created_by,expense_name,category,amount,date,payment_mode)
    VALUES(exp,staff.admin_id,branch,owner.user_id,'ZZ test','ZZ',321,(now() AT TIME ZONE 'Asia/Kolkata')::date,'cash');
+  UPDATE public.profiles SET max_branches=coalesce(max_branches,1)+1 WHERE id=owner.id;
   INSERT INTO public.branches(id,admin_id,name) VALUES(other_branch,staff.admin_id,'ZZ other branch');
   INSERT INTO public.shop_settings(user_id,branch_id) VALUES(owner.user_id,other_branch);
 
@@ -75,6 +76,7 @@ BEGIN
   IF n<>0 THEN RAISE EXCEPTION 'Paused platform admin read a shop menu'; END IF; passed:=passed+1;
   RESET ROLE;
 
+  IF passed<>14 THEN RAISE EXCEPTION 'Only % of 14 checks ran',passed; END IF;
   RAISE EXCEPTION USING ERRCODE='ZX001',MESSAGE='rollback fixtures';
  EXCEPTION WHEN SQLSTATE 'ZX001' THEN RAISE NOTICE '% December 18 security checks passed; all fixtures rolled back',passed;
  END;
