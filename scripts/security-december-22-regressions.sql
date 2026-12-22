@@ -79,8 +79,8 @@ BEGIN
   SELECT count(*) INTO n FROM public.customers WHERE admin_id=owner.id AND phone='9000000001';
   IF n<>0 THEN RAISE EXCEPTION 'Customer added without an order'; END IF; passed:=passed+1;
   BEGIN
-   INSERT INTO public.remote_orders(admin_id,branch_id,device_id,customer_name,customer_phone,order_number,order_type,items,total_amount,payment_method,status)
-    VALUES(owner.id,branch,'zz-device','ZZ Order','90000 00002','ZZ1','pickup','[]'::jsonb,0,'upi','pending');
+   INSERT INTO public.remote_orders(admin_id,branch_id,device_id,customer_name,customer_phone,order_number,order_type,items,total_amount,payment_method,payment_reference,status)
+    VALUES(owner.id,branch,'zz-device','ZZ Order','90000 00002','ZZ1','pickup','[]'::jsonb,0,'upi','ZZUTR1234567','pending');
   END;
   PERFORM set_config('request.jwt.claims','{"role":"anon"}',true);
   SET LOCAL ROLE anon;
