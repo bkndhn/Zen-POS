@@ -1,6 +1,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { admin } from '../_shared/pg.ts';
+import { isKnownRecipient } from './recipient.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -76,10 +77,16 @@ Deno.serve(async (req) => {
     const tenantId = profile.admin_id || profile.id;
     const last10 = target.slice(-10);
     const [{ data: cust }, { data: ord }] = await Promise.all([
-      sb.from('customers').select('id').eq('admin_id', tenantId).like('phone', `%${last10}`).limit(1),
-      sb.from('remote_orders').select('id').eq('admin_id', tenantId).like('customer_phone', `%${last10}`).limit(1),
+      sb.from('customers').select('phone').eq('admin_id', tenantId).like('phone', `%${last10}`).limit(25),
+      sb.from('remote_orders').select('customer_phone').eq('admin_id', tenantId).like('customer_phone', `%${last10}`).limit(25),
     ]);
-    if (!cust?.length && !ord?.length) {
+    // The whole number must be one this business holds, not just its last ten digits,
+    // so a matching ending cannot be used to reach an unrelated number in another country.
+    const stored = [
+      ...(cust || []).map((c: { phone: string | null }) => c.phone),
+      ...(ord || []).map((o: { customer_phone: string | null }) => o.customer_phone),
+    ];
+    if (!isKnownRecipient(target, stored)) {
       return json({ error: 'WhatsApp messages can only be sent to your own customers.' }, 403);
     }
 

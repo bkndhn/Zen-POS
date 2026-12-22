@@ -1,5 +1,5 @@
 import { useBranchSettings } from "@/hooks/useBranchSettings";
-import { boundedLines, acceptsCalciExpression } from '@/utils/boundedLineParse';
+import { boundedLines, acceptsCalciExpression, orderIdSearchText } from '@/utils/boundedLineParse';
 import { useNearExpiryItems } from '@/hooks/useNearExpiryItems';
 import { buildItemTrie } from '@/utils/searchTrie';
 import { useMostSoldItems } from '@/hooks/useMostSoldItems';
@@ -898,7 +898,8 @@ const Billing = () => {
 
       // Extract Order ID
       let orderId = 'ONLINE-' + Math.floor(100000 + Math.random() * 900000);
-      const idMatch = text.match(/(?:order\s*(?:id|#)?|#)\s*:?\s*([a-z0-9-]+)/i);
+      // Search a short, whitespace-collapsed copy so odd spacing can never stall the register.
+      const idMatch = orderIdSearchText(text).match(/(?:order ?(?:id|#)?|#) ?:? ?([a-z0-9-]{1,40})/i);
       if (idMatch && idMatch[1]) {
         orderId = idMatch[1].trim().toUpperCase();
       }

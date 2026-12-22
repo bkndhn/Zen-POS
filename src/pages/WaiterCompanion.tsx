@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { getTableArrival, formatStayDuration, getStayLevel, formatArrivalTime } from '@/utils/tableStay';
-import { SPICE_LEVELS, getSpiceLevel, toggleSpiceLevel } from '@/utils/spiceLevel';
+import { SPICE_LEVELS, getSpiceLevel, toggleSpiceLevel, MAX_COOKING_NOTE } from '@/utils/spiceLevel';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { PrinterHealthBanner } from '@/components/PrinterHealthBanner';
@@ -2264,7 +2264,8 @@ const WaiterCompanion: React.FC = () => {
                                             <Input
                                                 placeholder="Add cooking instruction..."
                                                 value={item.instructions}
-                                                onChange={(e) => handleUpdateInstructions(item.id, item.seatId, e.target.value)}
+                                                maxLength={MAX_COOKING_NOTE}
+                                                onChange={(e) => handleUpdateInstructions(item.id, item.seatId, e.target.value.slice(0, MAX_COOKING_NOTE))}
                                                 className="h-7 text-xs rounded-md py-1 px-2 border-gray-200 dark:border-gray-700"
                                             />
                                         </div>

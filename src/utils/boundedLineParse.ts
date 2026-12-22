@@ -65,3 +65,9 @@ export function splitNameAndPrice(input: string): { name: string; price: number 
 /** Refuse oversized counter expressions before any quantity-pattern work. */
 export const MAX_CALCI_EXPRESSION = 500;
 export const acceptsCalciExpression = (value: string) => value.length <= MAX_CALCI_EXPRESSION;
+
+/** Short, single-spaced copy of pasted text for finding an order number without heavy matching. */
+export const MAX_ORDER_ID_SEARCH = 4000;
+export function orderIdSearchText(text: string): string {
+  return boundedLines((text || '').slice(0, MAX_ORDER_ID_SEARCH * 4), 200, 160).join(' ').slice(0, MAX_ORDER_ID_SEARCH);
+}
