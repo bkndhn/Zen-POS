@@ -4,7 +4,7 @@ DO $tests$
 DECLARE
  staff public.profiles%ROWTYPE; owner public.profiles%ROWTYPE;
  branch uuid; pur uuid:=gen_random_uuid(); n integer; ok boolean; msg text; j jsonb; passed integer:=0;
- bill jsonb;
+ bill jsonb; it public.items%ROWTYPE; bv numeric;
 BEGIN
  BEGIN
   SELECT p.* INTO staff FROM public.profiles p JOIN public.profiles o ON o.id=p.admin_id
@@ -78,10 +78,12 @@ BEGIN
   PERFORM set_config('request.jwt.claims','{}',true);
   SELECT count(*) INTO n FROM public.customers WHERE admin_id=owner.id AND phone='9000000001';
   IF n<>0 THEN RAISE EXCEPTION 'Customer added without an order'; END IF; passed:=passed+1;
-  BEGIN
-   INSERT INTO public.remote_orders(admin_id,branch_id,device_id,customer_name,customer_phone,order_number,order_type,items,total_amount,payment_method,payment_reference,status)
-    VALUES(owner.id,branch,'zz-device','ZZ Order','90000 00002','ZZ1','pickup','[]'::jsonb,0,'upi','ZZUTR1234567','pending');
-  END;
+  SELECT * INTO it FROM public.items WHERE admin_id=owner.id AND branch_id=branch AND coalesce(is_active,true) AND price>0 LIMIT 1;
+  IF it.id IS NULL THEN RAISE EXCEPTION 'Menu item fixture unavailable'; END IF;
+  bv:=coalesce(nullif(it.base_value,0),1);
+  PERFORM set_config('request.jwt.claims','{"role":"anon"}',true);
+  INSERT INTO public.remote_orders(admin_id,branch_id,device_id,customer_name,customer_phone,order_number,order_type,items,subtotal,total_amount,status,is_paid,payment_mode,payment_reference)
+   VALUES(owner.id,branch,'zz-device','ZZ Order','90000 00002','ZZ1','pickup',jsonb_build_array(jsonb_build_object('id',it.id,'item_id',it.id,'name','x','price',1,'quantity',bv,'base_value',bv)),1,1,'pending',false,'upi','ZZUTR1234567');
   PERFORM set_config('request.jwt.claims','{"role":"anon"}',true);
   SET LOCAL ROLE anon;
   PERFORM public.public_upsert_customer(owner.id,gen_random_uuid(),'9000000002','ZZ Typed');
