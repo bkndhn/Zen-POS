@@ -15,5 +15,7 @@ export function toggleSpiceLevel(note: string, level: SpiceLevel): string {
   const current = getSpiceLevel(note);
   const rest = clip(note).replace(TAG, ' ').trim();
   if (current === level) return rest;
-  return rest ? `${rest} | SPICE: ${level}` : `SPICE: ${level}`;
+  const tag = `SPICE: ${level}`;
+  const shortRest = rest.slice(0, MAX_COOKING_NOTE - tag.length - 3).trim();
+  return shortRest ? `${shortRest} | ${tag}` : tag;
 }

@@ -672,7 +672,7 @@ const WaiterCompanion: React.FC = () => {
     // Update item instructions
     const handleUpdateInstructions = (itemId: string, seatId: string | null, text: string) => {
         setCart(prev => prev.map(item => 
-            item.id === itemId && item.seatId === seatId ? { ...item, instructions: text } : item
+            item.id === itemId && item.seatId === seatId ? { ...item, instructions: text.slice(0, MAX_COOKING_NOTE) } : item
         ));
     };
 

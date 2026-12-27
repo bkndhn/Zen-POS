@@ -12,8 +12,8 @@ describe('cooking note spice tag stays fast and correct', () => {
     expect(toggleSpiceLevel(' '.repeat(200_000), 'Mild')).toBe('SPICE: Mild');
     expect(performance.now() - start).toBeLessThan(200);
   });
-  it('never returns more than the note limit plus the tag', () => {
-    expect(toggleSpiceLevel('x'.repeat(5000), 'Spicy').length).toBeLessThanOrEqual(MAX_COOKING_NOTE + 20);
+  it('keeps the note and tag within the note limit', () => {
+    expect(toggleSpiceLevel('x'.repeat(5000), 'Spicy').length).toBeLessThanOrEqual(MAX_COOKING_NOTE);
   });
   it('still reads Extra Spicy and replaces a level', () => {
     expect(getSpiceLevel('less oil | SPICE: Extra Spicy')).toBe('Extra Spicy');

@@ -153,3 +153,16 @@
 - [x] Walk-in pay amount: staff capped at stored menu value; discounts, owner amounts and owner-permitted typed counter entries stay by design
 - [x] Platform admin can only email a shop owner a reset link and cannot reset staff; owners still set passwords for their own staff (staff sign-ins have no mailbox)
 - [ ] Leaked-password protection: external Supabase setting must be enabled by owner
+
+
+## Selected security fixes — December 22
+- [x] Purchase permission and PIN checks on create, return and void; owner reads require shop-wide PIN when set
+- [x] Staff bill creation requires Billing, Table Billing or Online Orders permission
+- [x] Public customer registration requires a recent order; saved branch and name taken from that order
+- [x] Full-number WhatsApp customer check; deployed
+- [x] Bounded pasted order-number and cooking-note matching with regression tests
+- [x] 12 rollback-only database checks passed; app regression suite passed
+- [ ] Webhook public destinations: needs owner decision before restricting supported integrations
+- [ ] Owner-entered walk-in payment amounts: needs owner decision before removing custom/calculator payments
+- [ ] Leaked-password protection: external Supabase setting must be enabled by owner
+- [ ] Signed-in live payment, purchase and waiter walkthrough: needs shop login and real devices
