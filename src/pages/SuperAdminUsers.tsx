@@ -24,6 +24,7 @@ import { SuperAdminAiLimits } from '@/components/SuperAdminAiLimits';
 import { SuperAdminStorageQuota } from '@/components/SuperAdminStorageQuota';
 import { BackendHealthCard } from '@/components/BackendHealthCard';
 import { PlatformPaymentSettings } from '@/components/PlatformPaymentSettings';
+import { WebhookDestinationApprovals } from '@/components/WebhookDestinationApprovals';
 import { AddUserDialog } from '@/components/AddUserDialog';
 import { EditLandingConfigDialog } from '@/components/EditLandingConfigDialog';
 import { Pencil, Sparkles, HardDrive, Plus, Pause, Trash2, AlertTriangle, Sliders, Save } from 'lucide-react';
@@ -1523,6 +1524,7 @@ const SuperAdminUsers: React.FC = () => {
 
           <TabsContent value="payments" className="space-y-6 mt-6 focus-visible:outline-none">
             <PlatformPaymentSettings />
+            <WebhookDestinationApprovals />
           </TabsContent>
 
           <TabsContent value="backups" className="space-y-6 mt-6 focus-visible:outline-none">

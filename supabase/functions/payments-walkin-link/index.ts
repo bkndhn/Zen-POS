@@ -109,13 +109,18 @@ Deno.serve(async (req) => {
     const amount = Math.round(body.amount * 100) / 100;
     const label = body.label || 'Bill payment';
 
-    // Staff may only ask for what the stored menu says the bill is worth. The owner sets prices, so is not capped.
-    if (profile.role !== 'admin') {
+    // Nobody, the owner included, may ask for more than the bill is worth: menu lines are priced
+    // from the stored menu, and only lines typed at the counter carry the amount the device sent.
+    const isOwner = profile.role === 'admin';
+    let allowFreeLines = isOwner;
+    if (!isOwner) {
       const { data: perms } = await sb.from('user_permissions').select('page_name, has_access')
         .eq('user_id', profile.user_id).in('page_name', ['billing', 'tableBilling', 'calci_billing']);
       const allowed = new Set((perms || []).filter((p) => p.has_access).map((p) => p.page_name));
       if (!allowed.size) return json({ error: 'You are not allowed to collect payments' }, 403);
-
+      allowFreeLines = allowed.has('calci_billing');
+    }
+    {
       const lines = body.lines || [];
       const ids = [...new Set(lines.map((l) => l.id).filter((id): id is string => !!id))];
       let itemQuery = sb.from('items')
@@ -142,11 +147,11 @@ Deno.serve(async (req) => {
         taxRates: Object.fromEntries((taxRows || []).map((t) => [t.id, t])),
         gstEnabled: !!gstRows?.length,
         charges: chargeRows || [],
-        allowFreeLines: allowed.has('calci_billing'),
+        allowFreeLines,
       });
       if (!result.ok || !withinCeiling(amount, result.ceiling)) {
         console.warn('payments-walkin-link: amount refused', { reason: result.ok ? 'above_menu' : result.reason, user: profile.id });
-        return json({ error: 'This amount does not match the menu prices for this bill. Take the payment another way, or ask the owner.' }, 403);
+        return json({ error: 'This amount is more than the menu prices for this bill. Take the payment another way, or update the menu price first.' }, 403);
       }
     }
 

@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { isApprovedDestination } from './approval.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -110,10 +111,17 @@ Deno.serve(async (req) => {
 
     let q = supabase.from('client_webhook_endpoints').select('*').eq('admin_id', adminId).eq('is_active', true);
     const { data: endpoints } = await q;
-    const targets = (endpoints || []).filter((e: any) =>
+    // Nothing is sent to an address the platform has not approved, test deliveries included.
+    const matching = (endpoints || []).filter((e: any) =>
       (isTest || (e.events || []).includes(event)) &&
       (!e.branch_id || !branchId || e.branch_id === branchId)
     );
+    const targets = matching.filter((e: any) => isApprovedDestination(e));
+    if (isTest && matching.length > 0 && targets.length === 0) {
+      return new Response(JSON.stringify({ delivered: 0, results: [], pending_approval: true }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     const results: unknown[] = [];
     for (const ep of targets) {

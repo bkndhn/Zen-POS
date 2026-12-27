@@ -4511,6 +4511,7 @@ export type Database = {
       client_webhook_endpoints: {
         Row: {
           admin_id: string
+          approved_url: string | null
           branch_id: string | null
           created_at: string
           events: string[]
@@ -4523,6 +4524,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           admin_id: string
+          approved_url?: string | null
           branch_id?: string | null
           created_at?: string
           events?: string[]
@@ -4534,6 +4536,7 @@ export type Database = {
         }
         Update: {
           admin_id?: string
+          approved_url?: string | null
           branch_id?: string | null
           created_at?: string
           events?: string[]
@@ -10022,6 +10025,20 @@ export type Database = {
       super_admin_delete_client: {
         Args: { p_target_admin_id: string }
         Returns: undefined
+      }
+      super_admin_list_webhook_destinations: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          approved: boolean
+          endpoint_id: string
+          requested_at: string
+          shop_name: string
+          url: string
+        }[]
+      }
+      super_admin_set_webhook_destination: {
+        Args: { p_approve: boolean; p_endpoint_id: string; p_url: string }
+        Returns: boolean
       }
       sweep_admin_storage_alerts: {
         Args: Record<PropertyKey, never>

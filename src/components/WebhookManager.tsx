@@ -24,6 +24,7 @@ interface Endpoint {
   events: string[];
   is_active: boolean;
   branch_id: string | null;
+  approved_url?: string | null;
 }
 
 interface LogRow {
@@ -100,7 +101,7 @@ export const WebhookManager: React.FC = () => {
         });
         if (error) throw error;
       }
-      toast({ title: 'Saved', description: 'Your webhook address is saved.' });
+      toast({ title: 'Saved', description: 'Your webhook address is saved. A new or changed address starts working once ZenPOS support approves it.' });
       await load();
     } catch (e: any) {
       toast({ title: 'Could not save', description: e.message, variant: 'destructive' });
@@ -129,7 +130,11 @@ export const WebhookManager: React.FC = () => {
         body: { event: 'test.ping', test: true, payload: { message: 'Hello from ZenPOS' } },
       });
       if (error) throw error;
-      toast({ title: 'Test sent', description: `Delivered to ${(data as any)?.delivered ?? 0} address(es).` });
+      if ((data as any)?.pending_approval) {
+        toast({ title: 'Waiting for approval', description: 'Nothing is sent to this address until ZenPOS support approves it.' });
+      } else {
+        toast({ title: 'Test sent', description: `Delivered to ${(data as any)?.delivered ?? 0} address(es).` });
+      }
       await load();
     } catch (e: any) {
       toast({ title: 'Test failed', description: e.message, variant: 'destructive' });
@@ -163,6 +168,15 @@ export const WebhookManager: React.FC = () => {
         <div className="space-y-1.5">
           <Label className="text-xs">Your address</Label>
           <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-system.com/zenpos" />
+          {endpoint && (
+            endpoint.approved_url === endpoint.url ? (
+              <p className="text-[11px] text-success">Approved. Messages are being sent to this address.</p>
+            ) : (
+              <p className="text-[11px] text-muted-foreground">
+                Waiting for approval. For safety, ZenPOS support checks every new or changed address before anything is sent to it.
+              </p>
+            )
+          )}
         </div>
 
         <div className="space-y-2">
@@ -215,7 +229,7 @@ export const WebhookManager: React.FC = () => {
 
         <div className="flex flex-wrap gap-2">
           <Button onClick={save} disabled={busy}>Save</Button>
-          <Button variant="outline" onClick={sendTest} disabled={busy || !endpoint}>Send test</Button>
+          <Button variant="outline" onClick={sendTest} disabled={busy || !endpoint || endpoint.approved_url !== endpoint.url}>Send test</Button>
         </div>
 
         {logs.length > 0 && (
