@@ -83,7 +83,7 @@ BEGIN
   bv:=coalesce(nullif(it.base_value,0),1);
   PERFORM set_config('request.jwt.claims','{"role":"anon"}',true);
   INSERT INTO public.remote_orders(admin_id,branch_id,device_id,customer_name,customer_phone,order_number,order_type,items,subtotal,total_amount,status,is_paid,payment_mode,payment_reference)
-   VALUES(owner.id,branch,'zz-device','ZZ Order','90000 00002','ZZ1','pickup',jsonb_build_array(jsonb_build_object('id',it.id,'item_id',it.id,'name','x','price',1,'quantity',bv,'base_value',bv)),1,1,'pending',false,'upi','ZZUTR1234567');
+   VALUES(owner.id,branch,'zz-device','ZZ Order','9000000002','ZZ1','pickup',jsonb_build_array(jsonb_build_object('id',it.id,'item_id',it.id,'name','x','price',1,'quantity',bv,'base_value',bv)),1,1,'pending',false,'upi','ZZUTR1234567');
   PERFORM set_config('request.jwt.claims','{"role":"anon"}',true);
   SET LOCAL ROLE anon;
   PERFORM public.public_upsert_customer(owner.id,gen_random_uuid(),'9000000002','ZZ Typed');
